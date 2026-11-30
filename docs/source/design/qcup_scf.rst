@@ -305,19 +305,20 @@ The QCUP SCF Driver
 
 ``QCUP SCF`` runs exactly what ``SCF Driver`` runs, and only wires it
 differently. ``SCF Driver`` satisfies ``scf::property_types::restricted_scf``,
-*i.e.*, it takes the Hamiltonian and the AOs and returns the energy and the
-converged wavefunction. ``QCUP SCF`` is therefore a driver that satisfies
+*i.e.*, it takes the electronic Hamiltonian and the AOs and returns the
+electronic energy and the converged wavefunction. ``QCUP SCF`` is therefore a driver that satisfies
 ``restricted_scf`` too, has a submodule, ``"SCF"``, bound to ``SCF Driver``,
 and whose ``run_`` runs that submodule with its own inputs. The ``"SCF"``
 submodule is also what puts ``SCF Driver``'s call graph in the driver's call
 graph.
 
 ``Many-Body Driver`` computes the energy of a chemical system
-(``simde::AOEnergy``): it builds the Hamiltonian and runs its ``"SCF"``
-submodule, which is ``SCF Driver`` by default. A QCUP-SCF energy is computed by
-making ``QCUP SCF`` that submodule. The Hamiltonian is built outside of
-``QCUP SCF``, which is fine, since it is a description of the system and not
-a numerical approximation.
+(``simde::AOEnergy``): it builds the Hamiltonian, runs its ``"SCF"``
+submodule, which is ``SCF Driver`` by default, on the electronic part of the
+Hamiltonian, and adds the nuclear-nuclear repulsion. A QCUP-SCF energy is
+computed by making ``QCUP SCF`` that submodule. The Hamiltonian and the
+nuclear-nuclear repulsion are computed outside of ``QCUP SCF``, which is fine,
+since neither involves a numerical approximation.
 
 ``SCF Driver`` is itself a driver. Its ``"DFT Functional"`` input chooses
 between Hartree-Fock (``"None"``, the default) and Kohn-Sham DFT, *e.g.*,

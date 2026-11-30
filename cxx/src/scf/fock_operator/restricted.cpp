@@ -73,11 +73,10 @@ TEMPLATED_MODULE_RUN(Restricted, DensityType, ElectronType) {
     using pt = simde::FockOperator<DensityType>;
 
     const auto& [H, rho] = pt::unwrap_inputs(inputs);
-    auto H_elec          = H.electronic_hamiltonian();
 
     simde::type::fock F;
     RestrictedVisitor<DensityType, ElectronType> visitor(F, rho);
-    H_elec.visit(visitor);
+    H.visit(visitor);
 
     auto rv = results();
     return pt::wrap_results(rv, F);

@@ -45,46 +45,14 @@ auto check_tolerance(const tensorwrapper::buffer::BufferBase& v, double tol) {
     return tensorwrapper::buffer::visit_contiguous_buffer(kernel, buffer);
 }
 
-// Pull out nuclear-nuclear interaction term, if there is one.
-struct GrabNuclear : chemist::qm_operator::OperatorVisitor {
-    using V_nn_type = simde::type::V_nn_type;
-
-    GrabNuclear() : chemist::qm_operator::OperatorVisitor(false) {}
-
-    void run(const V_nn_type& V_nn) { m_pv = &V_nn; }
-
-    const V_nn_type* m_pv = nullptr;
-};
-
-struct ChangeTypeVisitor {
-    double m_val;
-    explicit ChangeTypeVisitor(double val) : m_val(val) {}
-
-    template<typename FloatType>
-    void operator()(std::span<FloatType> out) {
-        if constexpr(std::is_const_v<FloatType>) {
-            throw std::runtime_error(
-              "ChangeTypeVisitor: Cannot write to const buffer");
-        } else {
-            out[0] = std::decay_t<FloatType>(m_val);
-        }
-    }
-};
-
-// corr_type is only non-const so underlying type has correct cv-qualifiers
-auto convert_e_nuclear(simde::type::tensor& corr_type,
-                       const simde::type::tensor& e_nuc) {
-    using tensorwrapper::buffer::make_contiguous;
-    const auto& nuc_buffer = make_contiguous(e_nuc.buffer());
-    auto val = wtf::fp::float_cast<double>(nuc_buffer.get_elem({}));
-    tensorwrapper::shape::Smooth shape{};
-    ChangeTypeVisitor visitor(val);
-    auto temp_buffer = make_contiguous(corr_type.buffer(), shape);
-    tensorwrapper::buffer::visit_contiguous_buffer(visitor, temp_buffer);
-    return simde::type::tensor(shape, std::move(temp_buffer));
-}
-
 const auto desc = R"(
+SCF Loop
+--------
+
+Iterates the SCF equations of an electronic Hamiltonian, starting from the
+given wavefunction, until the energy, the density, and the orbital gradient
+are converged. The results are the converged electronic energy and
+wavefunction. The energy does not include the nuclear-nuclear repulsion.
 )";
 
 } // namespace
@@ -95,7 +63,6 @@ using diis_t          = tensorwrapper::diis::DIIS;
 using density_t       = simde::type::decomposable_e_density;
 using fock_pt         = simde::FockOperator<density_t>;
 using density_pt      = simde::aos_rho_e_aos<cmos_t>;
-using v_nn_pt         = simde::charge_charge_interaction;
 using fock_matrix_pt  = simde::aos_f_e_aos;
 using diagonalizer_pt = simde::GeneralizedEigenSolve;
 using s_pt            = simde::aos_s_e_aos;
@@ -104,10 +71,7 @@ using conv_uq_pt      = scf::property_types::ConvergenceUncertainty;
 using simde::type::electronic_hamiltonian;
 
 template<typename WfType>
-using egy_pt = simde::eval_braket<WfType, simde::type::hamiltonian, WfType>;
-
-template<typename WfType>
-using elec_egy_pt = simde::eval_braket<WfType, electronic_hamiltonian, WfType>;
+using egy_pt = simde::eval_braket<WfType, electronic_hamiltonian, WfType>;
 
 template<typename WfType>
 using pt = simde::Optimize<egy_pt<WfType>, WfType>;
@@ -130,14 +94,13 @@ MODULE_CTOR(SCFLoop) {
     add_input<bool>("DIIS").set_default(true);
     add_input<std::size_t>("DIIS max samples").set_default(diis_sample_default);
 
-    add_submodule<elec_egy_pt<wf_type>>("Electronic energy");
+    add_submodule<egy_pt<wf_type>>("Electronic energy");
     add_submodule<density_pt>("Density matrix");
     add_submodule<s_pt>("Overlap matrix builder");
     add_submodule<fock_matrix_pt>("Fock matrix builder");
     add_submodule<diagonalizer_pt>("Diagonalizer");
     add_submodule<fock_pt>("One-electron Fock operator");
     add_submodule<fock_pt>("Fock operator");
-    add_submodule<v_nn_pt>("Charge-charge");
     add_submodule<mo_uq_pt>("MO uncertainty")
       .set_description("Attaches uncertainty to the converged orbitals");
     add_submodule<conv_uq_pt>("Convergence uncertainty")
@@ -160,7 +123,6 @@ MODULE_RUN(SCFLoop) {
     auto& diagonalizer_mod = submods.at("Diagonalizer");
     auto& fock_mod         = submods.at("One-electron Fock operator");
     auto& Fock_mod         = submods.at("Fock operator");
-    auto& V_nn_mod         = submods.at("Charge-charge");
     auto& F_mod            = submods.at("Fock matrix builder");
     auto& S_mod            = submods.at("Overlap matrix builder");
     auto& mo_uq_mod        = submods.at("MO uncertainty");
@@ -169,8 +131,7 @@ MODULE_RUN(SCFLoop) {
     // Unwrap Braket and trial wavefunction
     // TODO: Assert bra == ket == psi0
     const auto& H      = braket.op();
-    const auto& H_elec = H.electronic_hamiltonian();
-    const auto& H_core = H_elec.core_hamiltonian();
+    const auto& H_core = H.core_hamiltonian();
     const auto& aos    = psi0.orbitals().from_space();
 
     // DIIS settings
@@ -178,30 +139,6 @@ MODULE_RUN(SCFLoop) {
     const auto diis_max_samples =
       inputs.at("DIIS max samples").value<std::size_t>();
     diis_t diis(diis_max_samples);
-
-    // Nuclear-nuclear repulsion
-    GrabNuclear visitor;
-    H.visit(visitor);
-    bool has_nn = (visitor.m_pv != nullptr);
-
-    // TODO: Clean up charges class to make this easier...
-    tensor_t e_nuclear(0.0);
-    if(has_nn) {
-        const auto& V_nn       = *visitor.m_pv;
-        const auto n_lhs       = V_nn.get_lhs_particle().as_nuclei();
-        const auto qs_lhs_view = n_lhs.charges();
-        const auto n_rhs       = V_nn.get_rhs_particle().as_nuclei();
-        const auto qs_rhs_view = n_rhs.charges();
-        simde::type::charges qs_lhs;
-        simde::type::charges qs_rhs;
-        for(const auto q_i : qs_lhs_view) {
-            qs_lhs.push_back(q_i.as_point_charge());
-        }
-        for(const auto q_i : qs_rhs_view) {
-            qs_rhs.push_back(q_i.as_point_charge());
-        }
-        e_nuclear = V_nn_mod.run_as<v_nn_pt>(qs_lhs, qs_rhs);
-    }
 
     // Compute S
     chemist::braket::BraKet s_mn(aos, simde::type::s_e_type{}, aos);
@@ -263,7 +200,7 @@ MODULE_RUN(SCFLoop) {
 
         // Step 4b: New electronic hamiltonian to new electronic energy
         chemist::braket::BraKet H_00(psi, H_new, psi);
-        auto e = egy_mod.run_as<elec_egy_pt<wf_type>>(H_00);
+        auto e = egy_mod.run_as<egy_pt<wf_type>>(H_00);
 
         auto e_msg = "SCF iteration = " + std::to_string(iter) + ":";
         e_msg += "  Electronic Energy = " + e.to_string();
@@ -326,15 +263,8 @@ MODULE_RUN(SCFLoop) {
     cmos_t cmos(evalues, aos, C);
     psi_old = wf_type(psi_old.orbital_indices(), cmos);
 
-    tensor_t e_total;
-
-    // This is a hack because WTF doesn't do auto-conversions yet
-    e_nuclear = convert_e_nuclear(e_old, e_nuclear);
-
-    e_total("") = e_old("") + e_nuclear("");
-
     // Attach the uncertainty from incomplete convergence to the energy
-    e_total = conv_uq_mod.run_as<conv_uq_pt>(e_total, de);
+    const auto& e_total = conv_uq_mod.run_as<conv_uq_pt>(e_old, de);
 
     auto rv = results();
     return pt<wf_type>::wrap_results(rv, e_total, psi_old);

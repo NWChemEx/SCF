@@ -26,9 +26,10 @@ const auto desc = R"(
 SCF Driver
 ----------
 
-Solves the restricted SCF equations of a Hamiltonian in a set of AOs: "Guess"
-builds the initial wavefunction and "Optimizer" converges it. The results are
-the converged energy and wavefunction.
+Solves the restricted SCF equations of an electronic Hamiltonian in a set of
+AOs: "Guess" builds the initial wavefunction and "Optimizer" converges it. The
+results are the converged electronic energy and wavefunction. The energy does
+not include the nuclear-nuclear repulsion.
 
 "DFT Functional" chooses between Hartree-Fock and Kohn-Sham DFT. With "None",
 the default, the modules are used as they are wired, i.e., Hartree-Fock by
@@ -58,7 +59,7 @@ bool is_dft_functional(const std::string& name) {
 
 } // namespace
 
-using simde::type::hamiltonian;
+using simde::type::electronic_hamiltonian;
 
 using pt = scf::property_types::restricted_scf;
 
@@ -66,7 +67,8 @@ template<typename WfType>
 using guess_pt = simde::InitialGuess<WfType>;
 
 template<typename WfType>
-using braket_t = chemist::braket::BraKet<WfType, hamiltonian, WfType>;
+using braket_t =
+  chemist::braket::BraKet<WfType, electronic_hamiltonian, WfType>;
 
 template<typename WfType>
 using egy_pt = simde::EvaluateBraKet<braket_t<WfType>>;

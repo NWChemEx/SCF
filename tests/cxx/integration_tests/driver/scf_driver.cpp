@@ -59,8 +59,9 @@ TEMPLATE_LIST_TEST_CASE("SCFDriver", "", types) {
             const auto& [e, psi] =
               mm.template run_as<scf_pt>("SCF Driver", H, h2_aos);
 
-            // Correct energy is validated against Psi4
-            pcorr.set_elem({}, float_type{-1.1167592336});
+            // The electronic energy, i.e., Psi4's SCF energy, -1.1167592336,
+            // minus the nuclear repulsion, 1/1.3984
+            pcorr.set_elem({}, float_type{-1.8318622084});
             simde::type::tensor corr(shape_corr, std::move(pcorr));
             REQUIRE(approximately_equal(corr, e, 1E-6));
 

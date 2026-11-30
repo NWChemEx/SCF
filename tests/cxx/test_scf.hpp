@@ -133,23 +133,24 @@ inline auto he_basis(NucleiType& heliums) {
     return rv;
 }
 
+/// The electronic Hamiltonian of H2, i.e., without the nuclear repulsion
 inline auto h2_hamiltonian() {
     simde::type::many_electrons es(2);
     auto h2 = make_h2<simde::type::nuclei>();
     simde::type::T_e_type T_e(es);
     simde::type::V_en_type V_en(es, h2);
     simde::type::V_ee_type V_ee(es, es);
-    simde::type::V_nn_type V_nn(h2, h2);
-    return simde::type::hamiltonian(T_e + V_en + V_ee + V_nn);
+    return simde::type::electronic_hamiltonian(T_e + V_en + V_ee);
 }
 
+/// The electronic Hamiltonian of He
 inline auto he_hamiltonian() {
     simde::type::many_electrons es(2);
     auto he = make_he<simde::type::nuclei>();
     simde::type::T_e_type T_e(es);
     simde::type::V_en_type V_en(es, he);
     simde::type::V_ee_type V_ee(es, es);
-    return simde::type::hamiltonian(T_e + V_en + V_ee);
+    return simde::type::electronic_hamiltonian(T_e + V_en + V_ee);
 }
 
 inline auto h2_aos() {

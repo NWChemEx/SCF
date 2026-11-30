@@ -130,7 +130,7 @@ TEST_CASE("SCF plugin") {
             REQUIRE(modules.has_submod(error_key, "Reference grid"));
             REQUIRE(modules.has_submod(error_key, "Reference XC Module"));
         }
-        REQUIRE(modules.has_submod("Loop", "Charge-charge"));
+        REQUIRE(modules.has_submod("Many-Body Driver", "Charge-charge"));
     }
 
     SECTION("XC modules are picked by the functional") {
