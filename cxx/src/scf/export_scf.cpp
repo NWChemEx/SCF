@@ -50,6 +50,7 @@ EXPORT_PLUGIN(scf, SCF, m) {
     EXPORT_PROPERTY_TYPE(xc_potential_quadrature, m);
     EXPORT_PROPERTY_TYPE(xc_energy_uncertainty, m);
     EXPORT_PROPERTY_TYPE(xc_potential_uncertainty, m);
+    EXPORT_PROPERTY_TYPE(restricted_scf, m);
 }
 
 } // namespace scf

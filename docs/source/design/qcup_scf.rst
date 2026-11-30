@@ -304,10 +304,20 @@ The QCUP SCF Driver
 ===================
 
 ``QCUP SCF`` runs exactly what ``SCF Driver`` runs, and only wires it
-differently. It is therefore a driver that satisfies ``simde::AOEnergy``, has
-a submodule, ``"SCF"``, bound to ``SCF Driver``, and whose ``run_`` runs
-that submodule with its own inputs. The ``"SCF"`` submodule is also what puts
-``SCF Driver``'s call graph in the driver's call graph.
+differently. ``SCF Driver`` satisfies ``scf::property_types::restricted_scf``,
+*i.e.*, it takes the Hamiltonian and the AOs and returns the energy and the
+converged wavefunction. ``QCUP SCF`` is therefore a driver that satisfies
+``restricted_scf`` too, has a submodule, ``"SCF"``, bound to ``SCF Driver``,
+and whose ``run_`` runs that submodule with its own inputs. The ``"SCF"``
+submodule is also what puts ``SCF Driver``'s call graph in the driver's call
+graph.
+
+``Many-Body Driver`` computes the energy of a chemical system
+(``simde::AOEnergy``): it builds the Hamiltonian and runs its ``"SCF"``
+submodule, which is ``SCF Driver`` by default. A QCUP-SCF energy is computed by
+making ``QCUP SCF`` that submodule. The Hamiltonian is built outside of
+``QCUP SCF``, which is fine, since it is a description of the system and not
+a numerical approximation.
 
 ``SCF Driver`` is itself a driver. Its ``"DFT Functional"`` input chooses
 between Hartree-Fock (``"None"``, the default) and Kohn-Sham DFT, *e.g.*,
@@ -324,7 +334,8 @@ as the driver design allows:
 .. code-block:: python
 
    mm.change_input("QCUP SCF", "DFT Functional", "SVWN3")
-   e = mm.run_as(simde.AOEnergy(), "QCUP SCF", aos, sys)
+   mm.change_submod("Many-Body Driver", "SCF", "QCUP SCF")
+   e = mm.run_as(simde.AOEnergy(), "Many-Body Driver", aos, sys)
 
 With ``"None"``, ``QCUP SCF`` leaves the wiring of the XC modules as it is.
 Setting ``"DFT Functional"`` on ``SCF Driver`` alone therefore still runs
@@ -454,8 +465,9 @@ A sketch of the driver:
 
    DRIVER_CTOR(QCUPSCF) {
        description("Uncertainty-quantified SCF");
-       satisfies_property_type<simde::AOEnergy>();
-       add_submodule<simde::AOEnergy>("SCF").set_default("SCF Driver");
+       using pt = scf::property_types::restricted_scf;
+       satisfies_property_type<pt>();
+       add_submodule<pt>("SCF").set_default("SCF Driver");
 
        add_submodule<simde::GeneralizedEigenSolve>("Diagonalizer")
          .set_default("Generalized eigensolve")
@@ -492,10 +504,11 @@ A sketch of the driver:
    }
 
    DRIVER_RUN(QCUPSCF) {
-       const auto& [aos, sys] = simde::AOEnergy::unwrap_inputs(inputs);
-       const auto e = submods.at("SCF").run_as<simde::AOEnergy>(aos, sys);
-       auto rv      = results();
-       return simde::AOEnergy::wrap_results(rv, e);
+       using pt              = scf::property_types::restricted_scf;
+       const auto& [H, aos]  = pt::unwrap_inputs(inputs);
+       const auto&& [e, Psi] = submods.at("SCF").run_as<pt>(H, aos);
+       auto rv               = results();
+       return pt::wrap_results(rv, e, Psi);
    }
 
 SCF's plugin adds the driver and sets the defaults of the submodules that come
@@ -538,8 +551,13 @@ Using it from Python:
    mm.change_submod("QCUP SCF", "ERI Error Model", "Primitive Error Model")
    mm.change_input("QCUP SCF", "ERI Error Estimate", "Fine")
 
-   e = mm.run_as(simde.AOEnergy(), "QCUP SCF", aos, sys)
-   e_plain = mm.run_as(simde.AOEnergy(), "SCF Driver", aos, sys)  # unaffected
+   # A copy of "Many-Body Driver" whose SCF is QCUP SCF
+   mm.copy_module("Many-Body Driver", "QCUP Many-Body Driver")
+   mm.change_submod("QCUP Many-Body Driver", "SCF", "QCUP SCF")
+   e = mm.run_as(simde.AOEnergy(), "QCUP Many-Body Driver", aos, sys)
+
+   # The ordinary SCF is unaffected
+   e_plain = mm.run_as(simde.AOEnergy(), "Many-Body Driver", aos, sys)
 
 ``nwchemex.load_modules`` loads the same plugins and calls ``wire_defaults``,
 so users of NWChemEx get ``QCUP SCF`` without doing anything.
@@ -551,6 +569,8 @@ any other module that has been run:
 
    mm.copy_module("QCUP SCF", "QCUP SCF affine")
    mm.change_input("QCUP SCF affine", "UQ Type", "affine")
+   mm.copy_module("Many-Body Driver", "Affine Many-Body Driver")
+   mm.change_submod("Affine Many-Body Driver", "SCF", "QCUP SCF affine")
 
 After ``mm.resolve_drivers("QCUP SCF")``, or a run,
 ``mm.at("QCUP SCF").inactive_settings()`` lists the settings which had no

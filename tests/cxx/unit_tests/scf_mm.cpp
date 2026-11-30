@@ -73,7 +73,7 @@ public:
 
 // (module, submodule, provider plugin, provider) for every default SCF records
 const std::vector<std::array<std::string, 4>> wiring{
-  {"SCF Driver", "Hamiltonian", "nux", "Born-Oppenheimer approximation"},
+  {"Many-Body Driver", "Hamiltonian", "nux", "Born-Oppenheimer approximation"},
   {"SCF integral driver", "Fundamental matrices", "integrals",
    "AO integral driver"},
   {"Diagonalization Fock update", "Overlap matrix builder", "integrals",
@@ -102,6 +102,7 @@ TEST_CASE("SCF plugin") {
     }
 
     SECTION("Defaults set across subdirectories") {
+        REQUIRE(modules.has_submod("Many-Body Driver", "SCF"));
         REQUIRE(modules.has_submod("SCF Driver", "Optimizer"));
         REQUIRE(modules.has_submod("Generalized eigensolve", "Eigen Solve"));
         REQUIRE(modules.has_submod("Density2Grid", "AOs on a grid"));
@@ -166,6 +167,12 @@ TEST_CASE("SCF plugin") {
 
     SECTION("QCUP SCF is a driver") {
         REQUIRE(modules.at("QCUP SCF")->is_driver());
+    }
+
+    SECTION("Many-Body Driver runs SCF Driver") {
+        const auto& mbd = *modules.at("Many-Body Driver");
+        REQUIRE_FALSE(mbd.is_driver());
+        REQUIRE(mbd.submods().at("SCF").value() == *modules.at("SCF Driver"));
     }
 
     SECTION("SCF Driver is a driver which chooses the DFT functional") {

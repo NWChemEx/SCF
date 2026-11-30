@@ -20,11 +20,13 @@
 
 namespace scf::driver {
 
+DECLARE_MODULE(ManyBodyDriver);
 DECLARE_DRIVER(SCFDriver);
 DECLARE_MODULE(SCFLoop);
 DECLARE_DRIVER(QCUPSCF);
 
 inline void load_modules(pluginplay::ModuleMap& modules) {
+    modules.add_module<ManyBodyDriver>("Many-Body Driver");
     modules.add_module<SCFDriver>("SCF Driver");
     modules.add_module<SCFLoop>("Loop");
     modules.add_module<QCUPSCF>("QCUP SCF");
@@ -45,6 +47,7 @@ inline void set_defaults(pluginplay::ModuleMap& modules) {
     modules.change_submod("Loop", "Convergence uncertainty",
                           "No convergence uncertainty");
 
+    modules.change_submod("Many-Body Driver", "SCF", "SCF Driver");
     modules.change_submod("SCF Driver", "Guess", "Core guess");
     modules.change_submod("SCF Driver", "Optimizer", "Loop");
 }
