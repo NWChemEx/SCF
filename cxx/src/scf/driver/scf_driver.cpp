@@ -26,16 +26,16 @@ const auto desc = R"(
 SCF Driver
 ----------
 
-Computes the restricted SCF energy of a chemical system: "Hamiltonian" builds
-the Hamiltonian, "Guess" the initial wavefunction, and "Optimizer" converges
-it.
+Solves the restricted SCF equations of a Hamiltonian in a set of AOs: "Guess"
+builds the initial wavefunction and "Optimizer" converges it. The results are
+the converged energy and wavefunction.
 
 "DFT Functional" chooses between Hartree-Fock and Kohn-Sham DFT. With "None",
 the default, the modules are used as they are wired, i.e., Hartree-Fock by
 default. With the name of an XC functional, e.g., "SVWN3", this driver wires
-the Kohn-Sham operators, with that functional, into "Loop" and "Core guess".
-Which functionals are available depends on how SCF was built; the input's
-check lists them.
+the Kohn-Sham operators, with that functional, into "Loop" and, if it is the
+"Guess", into "Core guess". Which functionals are available depends on how SCF
+was built; the input's check lists them.
 )";
 
 /// The value of "DFT Functional" which leaves the wiring as it is
@@ -60,9 +60,7 @@ bool is_dft_functional(const std::string& name) {
 
 using simde::type::hamiltonian;
 
-using pt = simde::AOEnergy;
-
-using ham_pt = simde::Convert<hamiltonian, simde::type::chemical_system>;
+using pt = scf::property_types::restricted_scf;
 
 template<typename WfType>
 using guess_pt = simde::InitialGuess<WfType>;
@@ -81,7 +79,6 @@ DRIVER_CTOR(SCFDriver) {
 
     description(desc);
     satisfies_property_type<pt>();
-    add_submodule<ham_pt>("Hamiltonian");
     add_submodule<guess_pt<wf_type>>("Guess");
     add_submodule<opt_pt<wf_type>>("Optimizer");
 
@@ -105,19 +102,23 @@ DRIVER_CTOR(SCFDriver) {
           .set_input(rks_op, "XC Potential", entry.functional)
           .set_submod("Loop", "One-electron Fock operator", rks_op)
           .set_submod("Loop", "Fock operator", RKS_op)
-          .set_submod("Core guess", "Build Fock operator", rks_op)
           .required();
+    }
+
+    // "Core guess" is wired by a chain of its own, which is not required, so
+    // that "Guess" may be another module
+    chain = nullptr;
+    for(const auto& entry : xc::xc_dispatch_table()) {
+        chain = chain ? &chain->otherwise(dft_key, entry.key) :
+                        &when(dft_key, entry.key);
+        chain->set_submod("Core guess", "Build Fock operator", rks_op);
     }
 }
 
 DRIVER_RUN(SCFDriver) {
     using wf_type = simde::type::rscf_wf;
 
-    const auto& [ao_params, sys] = pt::unwrap_inputs(inputs);
-    simde::type::aos aos(ao_params);
-
-    auto& ham_mod = submods.at("Hamiltonian");
-    const auto& H = ham_mod.run_as<ham_pt>(sys);
+    const auto& [H, aos] = pt::unwrap_inputs(inputs);
 
     auto& guess_mod  = submods.at("Guess");
     const auto& Psi0 = guess_mod.run_as<guess_pt<wf_type>>(H, aos);
@@ -127,7 +128,7 @@ DRIVER_RUN(SCFDriver) {
     const auto&& [e, Psi] = opt_mod.run_as<opt_pt<wf_type>>(H_00, Psi0);
 
     auto rv = results();
-    return pt::wrap_results(rv, e);
+    return pt::wrap_results(rv, e, Psi);
 }
 
 } // namespace scf::driver

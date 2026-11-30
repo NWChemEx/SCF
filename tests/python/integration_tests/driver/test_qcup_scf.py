@@ -33,18 +33,21 @@ class TestQCUPSCF(unittest.TestCase):
             "QCUP SCF", "ERI Error Model", "Primitive Error Model"
         )
         self.mm.change_input("QCUP SCF", "ERI Error Estimate", "Coarse")
-        egy = self.mm.run_as(self.ao_energy, "QCUP SCF", self.aos, self.sys)
+        egy = self.run_qcup()
         self.assertIsNotNone(egy)
 
     def test_inactive_settings(self):
         self.mm.change_input("QCUP SCF", "ERI Error Estimate", "Coarse")
-        self.mm.run_as(self.ao_energy, "QCUP SCF", self.aos, self.sys)
+        self.run_qcup()
         inactive = self.mm.at("QCUP SCF").inactive_settings()
         self.assertTrue(any("Primitive Error Model" in x for x in inactive))
 
     def test_ordinary_scf_is_unaffected(self):
-        self.mm.run_as(self.ao_energy, "QCUP SCF", self.aos, self.sys)
-        egy = self.mm.run_as(self.ao_energy, "SCF Driver", self.aos, self.sys)
+        self.mm.copy_module("Many-Body Driver", "Ordinary SCF")
+        self.run_qcup()
+        egy = self.mm.run_as(
+            self.ao_energy, "Ordinary SCF", self.aos, self.sys
+        )
         self.assertAlmostEqual(np.array(egy), -74.94208027122616, places=6)
 
     def test_qcup_dft(self):
@@ -54,8 +57,15 @@ class TestQCUPSCF(unittest.TestCase):
 
         # Forwarded to "SCF Driver", with the error of the grid attached
         self.mm.change_input("QCUP SCF", "DFT Functional", "SVWN3")
-        egy = self.mm.run_as(self.ao_energy, "QCUP SCF", self.aos, self.sys)
+        egy = self.run_qcup()
         self.assertIsNotNone(egy)
+
+    def run_qcup(self):
+        # QCUP SCF is run as the SCF of the "Many-Body Driver"
+        self.mm.change_submod("Many-Body Driver", "SCF", "QCUP SCF")
+        return self.mm.run_as(
+            self.ao_energy, "Many-Body Driver", self.aos, self.sys
+        )
 
     def setUp(self):
         # Setup Module Manager

@@ -57,7 +57,7 @@ PLUGIN_CTOR(SCF) {
     // Submodules SCF does not provide come from these plugins, if loaded
     set_preferred_providers("nux", "integrals", "chemcache");
 
-    default_submod_from("nux", "SCF Driver", "Hamiltonian",
+    default_submod_from("nux", "Many-Body Driver", "Hamiltonian",
                         "Born-Oppenheimer approximation");
 
     default_submod_from("integrals", "SCF integral driver",

@@ -37,7 +37,7 @@ TEMPLATE_LIST_TEST_CASE("SCFDriver", "", types) {
         // Correct energy is validated against Psi4
         pcorr.set_elem({}, float_type{-2.8077839566141960});
         simde::type::tensor corr(shape_corr, std::move(pcorr));
-        const auto e = mm.template run_as<pt>("SCF Driver", aos, he);
+        const auto e = mm.template run_as<pt>("Many-Body Driver", aos, he);
         REQUIRE(approximately_equal(corr, e, 1E-6));
     }
 
@@ -49,15 +49,43 @@ TEMPLATE_LIST_TEST_CASE("SCFDriver", "", types) {
             // Correct energy is validated against Psi4
             pcorr.set_elem({}, float_type{-1.1167592336});
             simde::type::tensor corr(shape_corr, std::move(pcorr));
-            const auto e = mm.template run_as<pt>("SCF Driver", aos, h2);
+            const auto e = mm.template run_as<pt>("Many-Body Driver", aos, h2);
             REQUIRE(approximately_equal(corr, e, 1E-6));
+        }
+        SECTION("SCF Driver returns the converged wavefunction") {
+            using scf_pt = scf::property_types::restricted_scf;
+            auto H       = test_scf::h2_hamiltonian();
+            auto h2_aos  = test_scf::h2_aos();
+            const auto& [e, psi] =
+              mm.template run_as<scf_pt>("SCF Driver", H, h2_aos);
+
+            // Correct energy is validated against Psi4
+            pcorr.set_elem({}, float_type{-1.1167592336});
+            simde::type::tensor corr(shape_corr, std::move(pcorr));
+            REQUIRE(approximately_equal(corr, e, 1E-6));
+
+            typename simde::type::rscf_wf::orbital_index_set_type occs{0};
+            REQUIRE(psi.orbital_indices() == occs);
+            REQUIRE(psi.orbitals().from_space() == h2_aos);
+
+            // Orbital energies of the converged Fock matrix, validated
+            // against Psi4 1.11 (RHF/STO-3G, scf_type pk). They differ from
+            // those of the core guess, i.e., -1.25330893 and -0.47506974.
+            tensorwrapper::shape::Smooth shape_evals{2};
+            auto pevals = make_contiguous<float_type>(shape_evals);
+            pevals.set_elem({0}, float_type{-0.5785532755});
+            pevals.set_elem({1}, float_type{0.6711420330});
+            simde::type::tensor evals(shape_evals, std::move(pevals));
+            const auto& psi_evals = psi.orbitals().diagonalized_matrix();
+            REQUIRE(approximately_equal(evals, psi_evals, 1E-6));
         }
         SECTION("DFT (GauXC)") {
 #ifdef BUILD_GAUXC
             if constexpr(!tensorwrapper::types::is_uq_type_v<float_type>) {
                 mm.change_input("SCF Driver", "DFT Functional",
                                 std::string("PBE"));
-                const auto e = mm.template run_as<pt>("SCF Driver", aos, h2);
+                const auto e =
+                  mm.template run_as<pt>("Many-Body Driver", aos, h2);
                 pcorr.set_elem({}, float_type{-1.15207});
                 simde::type::tensor corr(shape_corr, std::move(pcorr));
                 REQUIRE(approximately_equal(corr, e, 1E-5));
@@ -77,7 +105,20 @@ TEMPLATE_LIST_TEST_CASE("SCFDriver", "", types) {
                                  "LibXC Energy");
                 mm.change_input("SCF Driver", "DFT Functional",
                                 std::string("SVWN3"));
-                const auto e = mm.template run_as<pt>("SCF Driver", aos, h2);
+                SECTION("Core guess") {}
+                SECTION("Another guess") {
+                    // "Core guess" is not in the call graph
+                    using wf_type  = simde::type::rscf_wf;
+                    using guess_pt = simde::InitialGuess<wf_type>;
+                    // Captured by value, since the guess is run after this
+                    // section ends
+                    auto guess = pluginplay::make_lambda<guess_pt>(
+                      [psi = test_scf::h2_wave_function<float_type>()](
+                        const auto&, const auto&) { return psi; });
+                    mm.at("SCF Driver").change_submod("Guess", guess);
+                }
+                const auto e =
+                  mm.template run_as<pt>("Many-Body Driver", aos, h2);
 
                 // Validated against Psi4 1.11: RKS/STO-3G, scf_type pk,
                 // dft_functional = {x: LDA_X, c: LDA_C_VWN_3} (spelled out
@@ -105,7 +146,7 @@ TEMPLATE_LIST_TEST_CASE("SCFDriver", "", types) {
         simde::type::molecule h2_dimer_mol(0, 1, h2_dimer_nuclei);
         simde::type::chemical_system h2_dimer_sys(h2_dimer_mol);
         const auto e =
-          mm.template run_as<pt>("SCF Driver", ao_bs, h2_dimer_sys);
+          mm.template run_as<pt>("Many-Body Driver", ao_bs, h2_dimer_sys);
         pcorr.set_elem({}, float_type{-2.2260535919670001});
         simde::type::tensor corr(shape_corr, std::move(pcorr));
         REQUIRE(approximately_equal(corr, e, 1E-6));
@@ -128,7 +169,7 @@ TEMPLATE_LIST_TEST_CASE("SCFDriver", "", types) {
           mm.template run_as<simde::MolecularBasisSet>("STO-3G", water);
 
         simde::type::chemical_system water_cs(water);
-        auto e = mm.template run_as<pt>("SCF Driver", aos, water_cs);
+        auto e = mm.template run_as<pt>("Many-Body Driver", aos, water_cs);
         pcorr.set_elem({}, float_type{-74.9602586404361944});
         simde::type::tensor corr(shape_corr, std::move(pcorr));
         REQUIRE(approximately_equal(corr, e, 1E-6));

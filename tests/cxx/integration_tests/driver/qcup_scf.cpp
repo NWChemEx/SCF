@@ -24,6 +24,7 @@
 #ifdef ENABLE_SIGMA
 
 using pt       = simde::AOEnergy;
+using scf_pt   = scf::property_types::restricted_scf;
 using tensor_t = simde::type::tensor;
 using Catch::Matchers::WithinAbs;
 
@@ -83,12 +84,24 @@ bool reports(const pluginplay::Module& mod, const std::string& what) {
 TEST_CASE("QCUP SCF") {
     using idouble  = tensorwrapper::types::idouble;
     using tadouble = tensorwrapper::types::tadouble;
+    using ham_pt =
+      simde::Convert<simde::type::hamiltonian, simde::type::chemical_system>;
 
     auto mm = test_scf::load_modules<double>();
 
     const auto water = make_water();
     auto aos         = mm.run_as<simde::MolecularBasisSet>("STO-3G", water);
     simde::type::chemical_system h2o(water);
+    const simde::type::aos ao_space(aos);
+    const auto H = mm.run_as<ham_pt>("Born-Oppenheimer approximation", h2o);
+
+    // Runs the QCUP SCF module @p key, returning the energy and wavefunction
+    auto run_scf = [&](const std::string& key) {
+        return mm.run_as<scf_pt>(key, H, ao_space);
+    };
+    auto run_energy = [&](const std::string& key) {
+        return std::get<0>(run_scf(key));
+    };
 
     // Correct energy, without screening, is validated against Psi4
     const double corr = -74.9602586404361944;
@@ -104,7 +117,7 @@ TEST_CASE("QCUP SCF") {
     };
 
     SECTION("Defaults: intervals and the analytic error model") {
-        const auto e           = mm.run_as<pt>("QCUP SCF", aos, h2o);
+        const auto e           = run_energy("QCUP SCF");
         const auto [c, radius] = center_and_radius<idouble>(e);
         check(c, radius);
 
@@ -113,8 +126,15 @@ TEST_CASE("QCUP SCF") {
         REQUIRE(reports(mm.at("QCUP SCF"), "Primitive Error Model"));
     }
 
+    SECTION("As the SCF of Many-Body Driver") {
+        mm.change_submod("Many-Body Driver", "SCF", "QCUP SCF");
+        const auto e           = mm.run_as<pt>("Many-Body Driver", aos, h2o);
+        const auto [c, radius] = center_and_radius<idouble>(e);
+        check(c, radius);
+    }
+
     SECTION("Ordinary SCF is unaffected") {
-        mm.run_as<pt>("QCUP SCF", aos, h2o);
+        run_scf("QCUP SCF");
 
         // The ModuleManager's modules are not changed...
         const auto& uq_type = mm.at("UQ Initializer").inputs().at("UQ Type");
@@ -123,8 +143,8 @@ TEST_CASE("QCUP SCF") {
           mm.at("Four center J builder").submods().at("Four-center ERI");
         REQUIRE(&eri.value() == &mm.at("ERI4"));
 
-        // ... so the SCF Driver still runs with doubles, without screening
-        const auto e = mm.run_as<pt>("SCF Driver", aos, h2o);
+        // ... so the ordinary SCF still runs with doubles, without screening
+        const auto e = mm.run_as<pt>("Many-Body Driver", aos, h2o);
         using tensorwrapper::buffer::get_raw_data;
         using tensorwrapper::buffer::make_contiguous;
         const auto x = get_raw_data<double>(make_contiguous(e.buffer()))[0];
@@ -133,7 +153,7 @@ TEST_CASE("QCUP SCF") {
 
     SECTION("The screened reference energy") {
         mm.change_input("ERI4", "Threshold", 1.0E-6);
-        const auto e = mm.run_as<pt>("SCF Driver", aos, h2o);
+        const auto e = mm.run_as<pt>("Many-Body Driver", aos, h2o);
         using tensorwrapper::buffer::get_raw_data;
         using tensorwrapper::buffer::make_contiguous;
         const auto x = get_raw_data<double>(make_contiguous(e.buffer()))[0];
@@ -143,7 +163,7 @@ TEST_CASE("QCUP SCF") {
     SECTION("Primitive error model") {
         mm.change_submod("QCUP SCF", "ERI Error Model",
                          "Primitive Error Model");
-        const auto e           = mm.run_as<pt>("QCUP SCF", aos, h2o);
+        const auto e           = run_energy("QCUP SCF");
         const auto [c, radius] = center_and_radius<idouble>(e);
         check(c, radius);
 
@@ -156,33 +176,54 @@ TEST_CASE("QCUP SCF") {
         mm.change_input("QCUP SCF taffine", "UQ Type",
                         std::string("thresholded affine"));
 
-        const auto e_ta        = mm.run_as<pt>("QCUP SCF taffine", aos, h2o);
+        const auto e_ta        = run_energy("QCUP SCF taffine");
         const auto [c, radius] = center_and_radius<tadouble>(e_ta);
         check(c, radius);
 
         // The original still uses intervals
-        const auto e = mm.run_as<pt>("QCUP SCF", aos, h2o);
+        const auto e = run_energy("QCUP SCF");
         REQUIRE_NOTHROW(center_and_radius<idouble>(e));
     }
 
     SECTION("Uncertainty attached after convergence") {
-        // Converge loosely, so that incomplete convergence matters
-        for(const auto* tol :
-            {"energy tolerance", "density tolerance", "gradient tolerance"})
-            mm.change_input("Loop", tol, 1.0E-3);
-
         mm.copy_module("QCUP SCF", "QCUP SCF no post");
         mm.change_submod("QCUP SCF no post", "MO Uncertainty Model",
                          "No MO uncertainty");
         mm.change_submod("QCUP SCF no post", "Convergence Uncertainty Model",
                          "No convergence uncertainty");
 
-        const auto e            = mm.run_as<pt>("QCUP SCF", aos, h2o);
-        const auto e_no         = mm.run_as<pt>("QCUP SCF no post", aos, h2o);
-        const auto [c, r]       = center_and_radius<idouble>(e);
-        const auto [c_no, r_no] = center_and_radius<idouble>(e_no);
-        REQUIRE(c == c_no);
-        REQUIRE(r > r_no);
+        SECTION("Energy") {
+            // Converge loosely, so that incomplete convergence matters
+            for(const auto* tol :
+                {"energy tolerance", "density tolerance", "gradient tolerance"})
+                mm.change_input("Loop", tol, 1.0E-3);
+
+            const auto e            = run_energy("QCUP SCF");
+            const auto e_no         = run_energy("QCUP SCF no post");
+            const auto [c, r]       = center_and_radius<idouble>(e);
+            const auto [c_no, r_no] = center_and_radius<idouble>(e_no);
+            REQUIRE(c == c_no);
+            REQUIRE(r > r_no);
+        }
+
+        SECTION("Orbitals") {
+            const auto psi    = std::get<1>(run_scf("QCUP SCF"));
+            const auto psi_no = std::get<1>(run_scf("QCUP SCF no post"));
+
+            const auto [c, r] =
+              centers_and_radii<idouble>(psi.orbitals().transform());
+            const auto [c_no, r_no] =
+              centers_and_radii<idouble>(psi_no.orbitals().transform());
+
+            // The orbitals diagonalize the center of the Fock matrix, so the
+            // couplings, and thus the correction, are centered at zero. The
+            // centers are unchanged and every radius grows.
+            REQUIRE(c.size() == c_no.size());
+            for(std::size_t i = 0; i < c.size(); ++i) {
+                REQUIRE_THAT(c[i], WithinAbs(c_no[i], 1.0E-10));
+                REQUIRE(r[i] > r_no[i]);
+            }
+        }
     }
 
     SECTION("DFT") {
@@ -206,7 +247,8 @@ TEST_CASE("QCUP SCF") {
         auto mm_fine = test_scf::load_modules<double>();
         mm_fine.change_input("SCF Driver", "DFT Functional", svwn3);
         set_grid(mm_fine, 30, 110);
-        const auto fine = to_double(mm_fine.run_as<pt>("SCF Driver", aos, h2o));
+        const auto fine =
+          to_double(mm_fine.run_as<pt>("Many-Body Driver", aos, h2o));
 
         // Coarse grids, so that the reference grid, 30 x 110, is cheap
         set_grid(mm, 20, 50);
@@ -216,7 +258,7 @@ TEST_CASE("QCUP SCF") {
         // error of the grid, so the bound contains the reference grid energy
         mm.copy_module("QCUP SCF", "QCUP SVWN3");
         mm.change_input("QCUP SVWN3", "DFT Functional", svwn3);
-        const auto e           = mm.run_as<pt>("QCUP SVWN3", aos, h2o);
+        const auto e           = run_energy("QCUP SVWN3");
         const auto [c, radius] = center_and_radius<idouble>(e);
         REQUIRE(std::fabs(c - fine) <= radius);
 
@@ -225,7 +267,7 @@ TEST_CASE("QCUP SCF") {
 
         // Without its "DFT Functional", QCUP SCF still runs the functional
         // "SCF Driver" was given, but the bound misses the grid error
-        const auto e_no         = mm.run_as<pt>("QCUP SCF", aos, h2o);
+        const auto e_no         = run_energy("QCUP SCF");
         const auto [c_no, r_no] = center_and_radius<idouble>(e_no);
         REQUIRE(std::fabs(c_no - screened) > 1.0E-3);
         REQUIRE(std::fabs(c_no - fine) > r_no);
@@ -237,63 +279,6 @@ TEST_CASE("QCUP SCF") {
         REQUIRE(&v_xc.value() == &mm.at("XC Potential Dispatcher"));
         const auto& e_xc = mm.at("Electronic energy").submods().at("XC Energy");
         REQUIRE(&e_xc.value() == &mm.at("XC Energy Dispatcher"));
-    }
-}
-
-// "SCF Driver" only returns the energy, which does not depend on the MO
-// coefficients "Loop" returns. So "Loop" is run directly, wired by hand as
-// "QCUP SCF" wires it, to check that the MO uncertainty reaches the orbitals.
-TEST_CASE("Loop with MO uncertainty") {
-    using idouble = tensorwrapper::types::idouble;
-    using wf_type = simde::type::rscf_wf;
-    using ham_pt =
-      simde::Convert<simde::type::hamiltonian, simde::type::chemical_system>;
-    using guess_pt = simde::InitialGuess<wf_type>;
-    using braket_t =
-      chemist::braket::BraKet<wf_type, simde::type::hamiltonian, wf_type>;
-    using egy_pt  = simde::EvaluateBraKet<braket_t>;
-    using loop_pt = simde::Optimize<egy_pt, wf_type>;
-
-    auto mm = test_scf::load_modules<double>();
-
-    // Intervals, with the error of the screened ERIs from the analytic model
-    mm.change_input("UQ Initializer", "UQ Type", std::string("interval"));
-    mm.change_submod("Loop", "Diagonalizer", "Generalized eigensolve");
-    mm.change_submod("Diagonalization Fock update", "Diagonalizer",
-                     "Generalized eigensolve");
-    for(const auto* key : {"Four center J builder", "Four center K builder"})
-        mm.change_submod(key, "Four-center ERI", "UQ Atom Symm Blocked Driver");
-    mm.change_submod("UQ Atom Symm Blocked Driver", "ERI Error",
-                     "Analytic Error");
-    mm.change_submod("Analytic Error", "ERI4s", "Analytic Benchmark ERI4");
-    mm.change_input("ERI4", "Threshold", 1.0E-6);
-
-    mm.copy_module("Loop", "Loop with MO uncertainty");
-    mm.change_submod("Loop with MO uncertainty", "MO uncertainty",
-                     "First-order MO uncertainty");
-
-    const auto water = make_water();
-    simde::type::chemical_system h2o(water);
-    simde::type::aos aos(mm.run_as<simde::MolecularBasisSet>("STO-3G", water));
-    const auto H    = mm.run_as<ham_pt>("Born-Oppenheimer approximation", h2o);
-    const auto psi0 = mm.run_as<guess_pt>("Core guess", H, aos);
-    braket_t H_00(psi0, H, psi0);
-
-    const auto psi =
-      std::get<1>(mm.run_as<loop_pt>("Loop with MO uncertainty", H_00, psi0));
-    const auto psi_no = std::get<1>(mm.run_as<loop_pt>("Loop", H_00, psi0));
-
-    const auto [c, r] = centers_and_radii<idouble>(psi.orbitals().transform());
-    const auto [c_no, r_no] =
-      centers_and_radii<idouble>(psi_no.orbitals().transform());
-
-    // The orbitals diagonalize the center of the Fock matrix, so the couplings,
-    // and thus the correction, are centered at zero. The centers are unchanged
-    // and every radius grows.
-    REQUIRE(c.size() == c_no.size());
-    for(std::size_t i = 0; i < c.size(); ++i) {
-        REQUIRE_THAT(c[i], WithinAbs(c_no[i], 1.0E-10));
-        REQUIRE(r[i] > r_no[i]);
     }
 }
 

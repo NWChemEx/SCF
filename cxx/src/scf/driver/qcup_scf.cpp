@@ -27,11 +27,13 @@ QCUP-SCF
 An uncertainty-quantified Hartree-Fock calculation. Numerical approximations,
 most notably the screening of the electron repulsion integrals (ERIs), are
 tracked as uncertainties: the calculation uses the uncertain type chosen with
-"UQ Type", and the result is an energy with a bound or estimate of its error.
+"UQ Type", and the results are the energy and the wavefunction, with a bound
+or estimate of their errors.
 
 This driver runs the "SCF" submodule, which is "SCF Driver" by default, and
-only changes how the modules below it are wired. The settings of this driver
-are:
+only changes how the modules below it are wired. To compute the energy of a
+chemical system with it, make it the "SCF" submodule of "Many-Body Driver".
+The settings of this driver are:
 
 - "UQ Type" configures the Integrals plugin's "UQ Initializer", which every
   module that creates uncertain values from doubles uses.
@@ -58,7 +60,7 @@ effect and are reported when the driver is locked.
 
 } // namespace
 
-using pt           = simde::AOEnergy;
+using pt           = scf::property_types::restricted_scf;
 using eri_pt       = simde::ERI4;
 using eri_error_pt = simde::Uncertainty<eri_pt>;
 using mo_uq_pt     = scf::property_types::MOUncertainty;
@@ -158,10 +160,10 @@ DRIVER_CTOR(QCUPSCF) {
 }
 
 DRIVER_RUN(QCUPSCF) {
-    const auto& [aos, sys] = pt::unwrap_inputs(inputs);
-    const auto e           = submods.at("SCF").run_as<pt>(aos, sys);
-    auto rv                = results();
-    return pt::wrap_results(rv, e);
+    const auto& [H, aos]  = pt::unwrap_inputs(inputs);
+    const auto&& [e, Psi] = submods.at("SCF").run_as<pt>(H, aos);
+    auto rv               = results();
+    return pt::wrap_results(rv, e, Psi);
 }
 
 } // namespace scf::driver

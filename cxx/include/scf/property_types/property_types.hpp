@@ -23,6 +23,7 @@
 #include <scf/property_types/convergence_uncertainty.hpp>
 #include <scf/property_types/mo_uncertainty.hpp>
 #include <scf/property_types/quadrature.hpp>
+#include <scf/property_types/scf.hpp>
 #include <scf/property_types/xc_uncertain.hpp>
 
 /** @namespace scf::property_types

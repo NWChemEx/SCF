@@ -28,19 +28,37 @@ import simde
 class TestSCFDriver(unittest.TestCase):
     def test_scf_driver(self):
         self.mm.change_input("Loop", "DIIS", False)
-        egy = self.mm.run_as(self.ao_energy, "SCF Driver", self.aos, self.sys)
+        egy = self.mm.run_as(
+            self.ao_energy, "Many-Body Driver", self.aos, self.sys
+        )
         self.assertAlmostEqual(np.array(egy), -74.94208027122616, places=6)
 
     def test_scf_driver_diis(self):
-        egy = self.mm.run_as(self.ao_energy, "SCF Driver", self.aos, self.sys)
+        egy = self.mm.run_as(
+            self.ao_energy, "Many-Body Driver", self.aos, self.sys
+        )
         self.assertAlmostEqual(np.array(egy), -74.94208027122616, places=6)
+
+    def test_scf_driver_returns_wavefunction(self):
+        H = self.mm.run_as(
+            simde.HamiltonianFromChemicalSystem(),
+            "Born-Oppenheimer approximation",
+            self.sys,
+        )
+        aos = chemist.wavefunction.AOs(self.aos)
+        egy, psi = self.mm.run_as(scf.restricted_scf(), "SCF Driver", H, aos)
+        self.assertAlmostEqual(np.array(egy), -74.94208027122616, places=6)
+        # Water has 10 electrons, i.e., 5 doubly occupied orbitals
+        self.assertEqual(psi.orbital_indices, [0, 1, 2, 3, 4])
 
     def test_dft_driver(self):
         if self.mm.count("GauXC XC Potential") == 0:
             self.skipTest("SCF was built without GauXC; PBE is unavailable")
 
         self.mm.change_input("SCF Driver", "DFT Functional", "PBE")
-        egy = self.mm.run_as(self.ao_energy, "SCF Driver", self.aos, self.sys)
+        egy = self.mm.run_as(
+            self.ao_energy, "Many-Body Driver", self.aos, self.sys
+        )
         self.assertAlmostEqual(np.array(egy), -75.22989870343218, places=6)
 
     def setUp(self):
