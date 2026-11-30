@@ -93,14 +93,24 @@ TEST_CASE("QCUP SCF") {
     auto aos         = mm.run_as<simde::MolecularBasisSet>("STO-3G", water);
     simde::type::chemical_system h2o(water);
     const simde::type::aos ao_space(aos);
-    const auto H = mm.run_as<ham_pt>("Born-Oppenheimer approximation", h2o);
+    const auto H   = mm.run_as<ham_pt>("Born-Oppenheimer approximation", h2o);
+    const auto H_e = H.electronic_hamiltonian();
 
-    // Runs the QCUP SCF module @p key, returning the energy and wavefunction
+    // Runs the QCUP SCF module @p key, returning the electronic energy and
+    // the wavefunction
     auto run_scf = [&](const std::string& key) {
-        return mm.run_as<scf_pt>(key, H, ao_space);
+        return mm.run_as<scf_pt>(key, H_e, ao_space);
     };
+
+    // Runs the QCUP SCF module @p key as the "SCF" of a copy of
+    // "Many-Body Driver", returning the total energy
     auto run_energy = [&](const std::string& key) {
-        return std::get<0>(run_scf(key));
+        const auto driver = "Many-Body Driver for " + key;
+        if(mm.count(driver) == 0) {
+            mm.copy_module("Many-Body Driver", driver);
+            mm.change_submod(driver, "SCF", key);
+        }
+        return mm.run_as<pt>(driver, aos, h2o);
     };
 
     // Correct energy, without screening, is validated against Psi4

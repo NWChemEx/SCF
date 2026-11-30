@@ -41,13 +41,13 @@ inline void set_defaults(pluginplay::ModuleMap& modules) {
     modules.change_submod("Loop", "One-electron Fock operator",
                           "Restricted One-Electron Fock op");
     modules.change_submod("Loop", "Fock operator", "Restricted Fock Op");
-    modules.change_submod("Loop", "Charge-charge", "Coulomb's Law");
     modules.change_submod("Loop", "Fock matrix builder", "Fock matrix builder");
     modules.change_submod("Loop", "MO uncertainty", "No MO uncertainty");
     modules.change_submod("Loop", "Convergence uncertainty",
                           "No convergence uncertainty");
 
     modules.change_submod("Many-Body Driver", "SCF", "SCF Driver");
+    modules.change_submod("Many-Body Driver", "Charge-charge", "Coulomb's Law");
     modules.change_submod("SCF Driver", "Guess", "Core guess");
     modules.change_submod("SCF Driver", "Optimizer", "Loop");
 }

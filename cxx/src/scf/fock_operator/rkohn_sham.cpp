@@ -79,11 +79,10 @@ TEMPLATED_MODULE_RUN(RKohnSham, DensityType, ElectronType) {
     using pt = simde::FockOperator<DensityType>;
 
     const auto& [H, rho] = pt::unwrap_inputs(inputs);
-    auto H_elec          = H.electronic_hamiltonian();
     auto func            = inputs.at("XC Potential").value<xc_functional>();
     simde::type::fock F;
     RKohnShamVisitor<DensityType, ElectronType> visitor(func, F, rho);
-    H_elec.visit(visitor);
+    H.visit(visitor);
 
     auto rv = results();
     return pt::wrap_results(rv, F);

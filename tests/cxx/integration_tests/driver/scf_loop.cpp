@@ -19,7 +19,8 @@
 using Catch::Matchers::WithinAbs;
 
 template<typename WFType>
-using egy_pt = simde::eval_braket<WFType, simde::type::hamiltonian, WFType>;
+using egy_pt =
+  simde::eval_braket<WFType, simde::type::electronic_hamiltonian, WFType>;
 
 template<typename WFType>
 using pt = simde::Optimize<egy_pt<WFType>, WFType>;
@@ -40,6 +41,8 @@ TEMPLATE_LIST_TEST_CASE("SCFLoop", "", test_scf::float_types) {
     SECTION("H2") {
         wf_type psi0(index_set{0}, test_scf::h2_cmos<float_type>());
 
+        // The Loop returns the electronic energy, i.e., Psi4's SCF energy,
+        // -1.1167592336, minus the nuclear repulsion, 1/1.3984
         auto H = test_scf::h2_hamiltonian();
         chemist::braket::BraKet H_00(psi0, H, psi0);
 
@@ -47,7 +50,7 @@ TEMPLATE_LIST_TEST_CASE("SCFLoop", "", test_scf::float_types) {
             mod.change_input("DIIS", true);
 
             const auto& [e, psi] = mod.template run_as<pt<wf_type>>(H_00, psi0);
-            pcorr.set_elem({}, float_type{-1.1167592336});
+            pcorr.set_elem({}, float_type{-1.8318622084});
             tensorwrapper::Tensor corr(shape_corr, std::move(pcorr));
             REQUIRE(approximately_equal(corr, e, 1E-6));
 
@@ -63,7 +66,7 @@ TEMPLATE_LIST_TEST_CASE("SCFLoop", "", test_scf::float_types) {
 
         SECTION("With DIIS") {
             const auto& [e, psi] = mod.template run_as<pt<wf_type>>(H_00, psi0);
-            pcorr.set_elem({}, float_type{-1.1167592336});
+            pcorr.set_elem({}, float_type{-1.8318622084});
             tensorwrapper::Tensor corr(shape_corr, std::move(pcorr));
             REQUIRE(approximately_equal(corr, e, 1E-6));
         }
