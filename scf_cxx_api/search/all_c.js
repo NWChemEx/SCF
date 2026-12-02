@@ -1,8 +1,9 @@
 var searchData=
 [
-  ['x_5ffrom_5frho13_0',['x_from_rho13',['../svwn3_8hpp.html#a0e7b728a343e6ab1cbfe72f1f1d573e6',1,'scf::xc::native::svwn3::detail_']]],
-  ['xc_5fenergy_5fquadrature_1',['xc_energy_quadrature',['../namespacescf_1_1property__types.html#a341502a3330e446ec9210b15f5d005a3',1,'scf::property_types']]],
-  ['xc_5fenergy_5funcertainty_2',['xc_energy_uncertainty',['../namespacescf_1_1property__types.html#a31afd1c51ff3133b1176740f38c9f309',1,'scf::property_types']]],
-  ['xc_5fpotential_5fquadrature_3',['xc_potential_quadrature',['../namespacescf_1_1property__types.html#a472166f8d4f2cf5861139d63fa6eaa45',1,'scf::property_types']]],
-  ['xc_5fpotential_5funcertainty_4',['xc_potential_uncertainty',['../namespacescf_1_1property__types.html#aa8e81ef022977a8b3d1f98d4a737821b',1,'scf::property_types']]]
+  ['value_5ftype_5fimpl_0',['value_type_impl',['../structscf_1_1eigen__solver_1_1detail_1_1value__type__impl.html',1,'scf::eigen_solver::detail']]],
+  ['value_5ftype_5fimpl_3c_20t_2c_20true_20_3e_1',['value_type_impl&lt; T, true &gt;',['../structscf_1_1eigen__solver_1_1detail_1_1value__type__impl_3_01T_00_01true_01_4.html',1,'scf::eigen_solver::detail']]],
+  ['vwn3_5feps_2',['vwn3_eps',['../svwn3_8hpp.html#ac6bff5e79e30aa4f62f60daaf3a7b542',1,'scf::xc::native::svwn3']]],
+  ['vwn3_5fv_3',['vwn3_v',['../svwn3_8hpp.html#a9720377155c8bc4c0e5ff3585a11f9b3',1,'scf::xc::native::svwn3']]],
+  ['vwn_5fdeps_5fdx_4',['vwn_deps_dx',['../svwn3_8hpp.html#a56d870031b1ec881798286a21e637238',1,'scf::xc::native::svwn3::detail_']]],
+  ['vwn_5feps_5',['vwn_eps',['../svwn3_8hpp.html#a9433ed2838653cb5b5e188d0877ebaf8',1,'scf::xc::native::svwn3::detail_']]]
 ];

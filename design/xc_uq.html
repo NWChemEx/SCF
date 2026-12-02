@@ -126,9 +126,8 @@ below it. An asymmetric interval allows this without changing the mean. A
 symmetric interval stores only the bounds: pinning
 <span class="math notranslate nohighlight">\([\rho_i - r_i, \rho_i + r_i]\)</span> at zero gives <span class="math notranslate nohighlight">\([0, \rho_i + r_i]\)</span>,
 whose midpoint, <span class="math notranslate nohighlight">\((\rho_i + r_i)/2\)</span>, is larger than <span class="math notranslate nohighlight">\(\rho_i\)</span>, so the
-best estimate of the density would be biased upward. The error of a quadrature
-also tends to have a known direction, which an asymmetric interval can
-represent. <code class="docutils literal notranslate"><span class="pre">sigma::Interval</span></code> stores only the bounds. <code class="docutils literal notranslate"><span class="pre">sigma::Triplex</span></code>
+best estimate of the density would be biased upward. <code class="docutils literal notranslate"><span class="pre">sigma::Interval</span></code> stores
+only the bounds. <code class="docutils literal notranslate"><span class="pre">sigma::Triplex</span></code>
 stores the bounds and, independently, a nominal value, i.e., it is an
 asymmetric interval. It is available in TensorWrapper as <code class="docutils literal notranslate"><span class="pre">tpdouble</span></code> and from a
 <code class="docutils literal notranslate"><span class="pre">UQ</span> <span class="pre">Initializer</span></code> as the <code class="docutils literal notranslate"><span class="pre">triplex</span></code> kind.</p>
@@ -374,17 +373,19 @@ is kept as the mean, and the estimate becomes the deviations.</p>
 <h3>Reference Grid<a class="headerlink" href="#reference-grid" title="Link to this heading"></a></h3>
 <p>Evaluate the quadrature a second time on a finer grid, giving
 <span class="math notranslate nohighlight">\(E^{Quad}_{\mathrm{ref}}\)</span> (or <span class="math notranslate nohighlight">\(V^{Quad}_{\mathrm{ref}}\)</span>), and use
-the difference, <span class="math notranslate nohighlight">\(d = E^{Quad}_{\mathrm{ref}} - E^{Quad}\)</span>, as an estimate
-of <span class="math notranslate nohighlight">\(-\delta E^{Quad}\)</span>. The sign of <span class="math notranslate nohighlight">\(d\)</span> is taken as an estimate of
-the direction of the error, so the deviation on the side of the reference
-value is <span class="math notranslate nohighlight">\(|d|\)</span>, and the deviation on the other side can be zero or a
-fraction of <span class="math notranslate nohighlight">\(|d|\)</span>. This is a heuristic: refinement need not converge
-monotonically, so the finer grid can lie on the wrong side of the exact
-integral, and a one-sided deviation then excludes it. Making both deviations
-<span class="math notranslate nohighlight">\(|d|\)</span> avoids this at the cost of a wider interval. This mirrors the
-<code class="docutils literal notranslate"><span class="pre">Analytic</span> <span class="pre">Error</span></code> ERI error model and its benchmark ERIs. It is an estimate,
-not a bound, and costs one evaluation on the finer grid, including the density
-and AOs on that grid.</p>
+the difference, <span class="math notranslate nohighlight">\(d = E^{Quad}_{\mathrm{ref}} - E^{Quad}\)</span>, to estimate the
+size of <span class="math notranslate nohighlight">\(\delta E^{Quad}\)</span>. The deviation is <span class="math notranslate nohighlight">\(|d|\)</span> on both sides of
+the value. The sign of <span class="math notranslate nohighlight">\(d\)</span> is not used as the direction of the error:
+refinement need not converge monotonically, and in the grid-incompleteness
+study (the <code class="docutils literal notranslate"><span class="pre">grid_incompleteness</span></code> package of the QCUPDFT repository in the
+QCUncertainty organization; SVWN3 for He, H<sub>2</sub>, and water in STO-3G
+through aug-cc-pVQZ) the error of the quadrature changes sign as the grid is
+refined, <em>e.g.</em>, for H<sub>2</sub> in aug-cc-pVTZ it is positive with 20 radial
+points and negative with 50. A
+deviation only on the side of the reference value would then exclude the exact
+integral. This mirrors the <code class="docutils literal notranslate"><span class="pre">Analytic</span> <span class="pre">Error</span></code> ERI error model and its benchmark
+ERIs. It is an estimate, not a bound, and costs one evaluation on the finer
+grid, including the density and AOs on that grid.</p>
 <p>The strategy is implemented as the error models
 <code class="docutils literal notranslate"><span class="pre">Reference</span> <span class="pre">Grid</span> <span class="pre">XC</span> <span class="pre">Energy</span> <span class="pre">Error</span></code> and <code class="docutils literal notranslate"><span class="pre">Reference</span> <span class="pre">Grid</span> <span class="pre">XC</span> <span class="pre">Potential</span> <span class="pre">Error</span></code>
 (see <a class="reference internal" href="#xc-uq-implementation">XC UQ Implementation</a>), which satisfy <code class="docutils literal notranslate"><span class="pre">XCUncertain&lt;Quadrature&lt;T&gt;&gt;</span></code>.
@@ -403,8 +404,9 @@ Their submodules are:</p>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Reference</span> <span class="pre">grid</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Reference</span> <span class="pre">IntegratorXX</span> <span class="pre">Grid</span></code></p></td>
-<td><p>Builds the finer grid from the molecule.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Grid</span> <span class="pre">From</span> <span class="pre">IntegratorXX</span></code></p></td>
+<td><p>Builds the finer grid from the molecule. Must have <code class="docutils literal notranslate"><span class="pre">Radial</span> <span class="pre">Size</span></code> and
+<code class="docutils literal notranslate"><span class="pre">Angular</span> <span class="pre">Size</span></code> inputs.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Reference</span> <span class="pre">XC</span> <span class="pre">Module</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">SVWN3</span> <span class="pre">Energy</span> <span class="pre">Quadrature</span></code> or <code class="docutils literal notranslate"><span class="pre">SVWN3</span> <span class="pre">Potential</span> <span class="pre">Quadrature</span></code></p></td>
@@ -418,30 +420,31 @@ functional as the quadrature being corrected.</p></td>
 </tbody>
 </table>
 <p>The module builds the finer grid, passes the inputs and the finer grid to the
-<code class="docutils literal notranslate"><span class="pre">Reference</span> <span class="pre">XC</span> <span class="pre">Module</span></code> submodule, and uses the element-wise difference to
-construct the deviations: <span class="math notranslate nohighlight">\(|d|\)</span> towards the reference value and
-<code class="docutils literal notranslate"><span class="pre">Opposite</span> <span class="pre">Side</span> <span class="pre">Fraction</span></code> (an input, default 0) times <span class="math notranslate nohighlight">\(|d|\)</span> away from
-it. It then converts the original result to the UQ type with its
-<code class="docutils literal notranslate"><span class="pre">UQ</span> <span class="pre">Initializer</span></code> submodule, keeping the original result as the nominal value,
-and returns that uncertain result, not the difference. Only the <code class="docutils literal notranslate"><span class="pre">triplex</span></code>
-kind stores both deviations exactly. The other kinds store the tightest value
-they can which contains them: the interval-like kinds store the bounds, and
-<code class="docutils literal notranslate"><span class="pre">Uncertain</span></code> uses the larger deviation. For now, the given result must hold
-doubles.</p>
-<p>The finer grid is not derived from the given grid. Instead,
-<code class="docutils literal notranslate"><span class="pre">Reference</span> <span class="pre">IntegratorXX</span> <span class="pre">Grid</span></code> is a copy of <code class="docutils literal notranslate"><span class="pre">Grid</span> <span class="pre">From</span> <span class="pre">IntegratorXX</span></code> with
-150 radial (Mura-Knowles) and 5810 angular (Lebedev-Laikov, the largest
-available) points per atom, unpruned, with Becke partitioning. The sizes come
-from a convergence study of SVWN3 water/STO-3G at a fixed (core-guess) density.
-With 5810 angular points, increasing the radial size from 150 to 250 changes
-<span class="math notranslate nohighlight">\(E^{XC}\)</span> by <span class="math notranslate nohighlight">\(1.1\times 10^{-11}\)</span> and <span class="math notranslate nohighlight">\(V^{XC}\)</span> (largest
-element) by <span class="math notranslate nohighlight">\(6.4\times 10^{-12}\)</span>. From 200 to 250 the changes are about
-<span class="math notranslate nohighlight">\(2\times 10^{-12}\)</span>, which is at the level of the rounding error of the
-sums. With 150 radial points, 3074 angular points agree with 5810 to
-<span class="math notranslate nohighlight">\(5\times 10^{-12}\)</span>, whereas 2030 do not (<span class="math notranslate nohighlight">\(6\times 10^{-10}\)</span>).</p>
-<p>The reference grid is expensive: about <span class="math notranslate nohighlight">\(2.6\times 10^{6}\)</span> points for
-water. Each call evaluates the quadrature, including the density and AOs, on
-it.</p>
+<code class="docutils literal notranslate"><span class="pre">Reference</span> <span class="pre">XC</span> <span class="pre">Module</span></code> submodule, and uses the element-wise difference as the
+deviation on both sides. It then converts the original result to the UQ type
+with its <code class="docutils literal notranslate"><span class="pre">UQ</span> <span class="pre">Initializer</span></code> submodule, keeping the original result as the
+nominal value, and returns that uncertain result, not the difference. For now,
+the given result must hold doubles.</p>
+<p>The finer grid is derived from the given grid. <code class="docutils literal notranslate"><span class="pre">chemist::Grid</span></code> records the
+radial and angular sizes of the atom-centered product grid it was made from
+(<code class="docutils literal notranslate"><span class="pre">Grid</span> <span class="pre">From</span> <span class="pre">IntegratorXX</span></code> sets them from its inputs), and the given grid must
+record both. From them, the finer sizes are:</p>
+<ul class="simple">
+<li><p>radial: 1.5 times the given radial size, rounded up;</p></li>
+<li><p>angular: the size of the smallest Lebedev-Laikov grid with at least twice as
+many points as the given angular size, which must itself be a
+Lebedev-Laikov size, or 5810 (the largest Lebedev-Laikov grid) if there is no
+such grid. A given angular size of 5810 is thus not refined.</p></li>
+</ul>
+<p>These steps are roughly those of the radial and angular sizes in the
+grid-incompleteness study. The <code class="docutils literal notranslate"><span class="pre">Reference</span> <span class="pre">grid</span></code> submodule is run with its
+<code class="docutils literal notranslate"><span class="pre">Radial</span> <span class="pre">Size</span></code> and <code class="docutils literal notranslate"><span class="pre">Angular</span> <span class="pre">Size</span></code> inputs set to the finer sizes. All of its
+other inputs (<em>e.g.</em>, the radial quadrature, pruning, and partitioning) are
+used as they are, so by default it is the module which builds the given grid,
+<code class="docutils literal notranslate"><span class="pre">Grid</span> <span class="pre">From</span> <span class="pre">IntegratorXX</span></code>, and the two grids differ only in their sizes. For
+the default grid (150 radial and 194 angular points) the finer grid has 225
+radial and 434 angular points, so each call costs a little more than three
+times the quadrature it is estimating the error of.</p>
 </section>
 <section id="grid-extrapolation">
 <h3>Grid Extrapolation<a class="headerlink" href="#grid-extrapolation" title="Link to this heading"></a></h3>
@@ -500,7 +503,7 @@ analysis per quadrature, and is the least developed of the strategies.</p>
 <tr class="row-even"><td><p>Reference grid</p></td>
 <td><p>estimate</p></td>
 <td><p>1 evaluation on a finer grid</p></td>
-<td><p>direction of the error is estimated (heuristic)</p></td>
+<td><p>symmetric; finer grid derived from the given grid</p></td>
 </tr>
 <tr class="row-odd"><td><p>Grid extrapolation</p></td>
 <td><p>estimate</p></td>

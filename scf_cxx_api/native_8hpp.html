@@ -214,7 +214,7 @@ void&#160;</td><td class="memItemRight" valign="bottom"><b>scf::xc::native::load
 </div><div class="memdoc">
 
 <p>Extracts the weights from <code>grid</code> and puts them in a tensor. </p>
-<p>Unlike libxc::tensorify_weights, the weights are not assumed to be doubles. Instead they are extracted as the floating-point type of <code>like</code>.</p>
+<p>Unlike libxc::tensorify_weights, the weights are not assumed to be doubles. Instead they are extracted as the floating-point type of <code>like</code>. Weights which are doubles are converted to that type, with no uncertainty.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">grid</td><td>The grid whose weights are being extracted. </td></tr>
@@ -224,7 +224,7 @@ void&#160;</td><td class="memItemRight" valign="bottom"><b>scf::xc::native::load
 </dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::runtime_error</td><td>if the weights of <code>grid</code> can not be retrieved as <code>like's</code> floating-point type. Strong throw guarantee. </td></tr>
+    <tr><td class="paramname">std::runtime_error</td><td>if the weights of <code>grid</code> are neither doubles nor <code>like's</code> floating-point type. Strong throw guarantee. </td></tr>
   </table>
   </dd>
 </dl>

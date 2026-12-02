@@ -403,10 +403,39 @@ one-electron integrals and the SAD density no longer need
 <section id="the-qcup-scf-driver">
 <h3>The QCUP SCF Driver<a class="headerlink" href="#the-qcup-scf-driver" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">QCUP</span> <span class="pre">SCF</span></code> runs exactly what <code class="docutils literal notranslate"><span class="pre">SCF</span> <span class="pre">Driver</span></code> runs, and only wires it
-differently. It is therefore a driver that satisfies <code class="docutils literal notranslate"><span class="pre">simde::AOEnergy</span></code>, has
-a submodule, <code class="docutils literal notranslate"><span class="pre">&quot;SCF&quot;</span></code>, bound to <code class="docutils literal notranslate"><span class="pre">SCF</span> <span class="pre">Driver</span></code>, and whose <code class="docutils literal notranslate"><span class="pre">run_</span></code> runs
-that submodule with its own inputs. The <code class="docutils literal notranslate"><span class="pre">&quot;SCF&quot;</span></code> submodule is also what puts
-<code class="docutils literal notranslate"><span class="pre">SCF</span> <span class="pre">Driver</span></code>’s call graph in the driver’s call graph.</p>
+differently. <code class="docutils literal notranslate"><span class="pre">SCF</span> <span class="pre">Driver</span></code> satisfies <code class="docutils literal notranslate"><span class="pre">scf::property_types::restricted_scf</span></code>,
+<em>i.e.</em>, it takes the electronic Hamiltonian and the AOs and returns the
+electronic energy and the converged wavefunction. <code class="docutils literal notranslate"><span class="pre">QCUP</span> <span class="pre">SCF</span></code> is therefore a driver that satisfies
+<code class="docutils literal notranslate"><span class="pre">restricted_scf</span></code> too, has a submodule, <code class="docutils literal notranslate"><span class="pre">&quot;SCF&quot;</span></code>, bound to <code class="docutils literal notranslate"><span class="pre">SCF</span> <span class="pre">Driver</span></code>,
+and whose <code class="docutils literal notranslate"><span class="pre">run_</span></code> runs that submodule with its own inputs. The <code class="docutils literal notranslate"><span class="pre">&quot;SCF&quot;</span></code>
+submodule is also what puts <code class="docutils literal notranslate"><span class="pre">SCF</span> <span class="pre">Driver</span></code>’s call graph in the driver’s call
+graph.</p>
+<p><code class="docutils literal notranslate"><span class="pre">Many-Body</span> <span class="pre">Driver</span></code> computes the energy of a chemical system
+(<code class="docutils literal notranslate"><span class="pre">simde::AOEnergy</span></code>): it builds the Hamiltonian, runs its <code class="docutils literal notranslate"><span class="pre">&quot;SCF&quot;</span></code>
+submodule, which is <code class="docutils literal notranslate"><span class="pre">SCF</span> <span class="pre">Driver</span></code> by default, on the electronic part of the
+Hamiltonian, and adds the nuclear-nuclear repulsion. A QCUP-SCF energy is
+computed by making <code class="docutils literal notranslate"><span class="pre">QCUP</span> <span class="pre">SCF</span></code> that submodule. The Hamiltonian and the
+nuclear-nuclear repulsion are computed outside of <code class="docutils literal notranslate"><span class="pre">QCUP</span> <span class="pre">SCF</span></code>, which is fine,
+since neither involves a numerical approximation.</p>
+<p><code class="docutils literal notranslate"><span class="pre">SCF</span> <span class="pre">Driver</span></code> is itself a driver. Its <code class="docutils literal notranslate"><span class="pre">&quot;DFT</span> <span class="pre">Functional&quot;</span></code> input chooses
+between Hartree-Fock (<code class="docutils literal notranslate"><span class="pre">&quot;None&quot;</span></code>, the default) and Kohn-Sham DFT, <em>e.g.</em>,
+<code class="docutils literal notranslate"><span class="pre">&quot;SVWN3&quot;</span></code>, for which it wires the Kohn-Sham operators into <code class="docutils literal notranslate"><span class="pre">Loop</span></code> and
+<code class="docutils literal notranslate"><span class="pre">Core</span> <span class="pre">guess</span></code>. <code class="docutils literal notranslate"><span class="pre">QCUP</span> <span class="pre">SCF</span></code> has a <code class="docutils literal notranslate"><span class="pre">&quot;DFT</span> <span class="pre">Functional&quot;</span></code> input too. If it is
+not <code class="docutils literal notranslate"><span class="pre">&quot;None&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">QCUP</span> <span class="pre">SCF</span></code> forwards it to <code class="docutils literal notranslate"><span class="pre">SCF</span> <span class="pre">Driver</span></code>, and, since the
+quadrature grid is a numerical approximation like the screening of the ERIs,
+also wires its error in: the XC potential and the XC energy are computed by
+<code class="docutils literal notranslate"><span class="pre">UQ</span> <span class="pre">XC</span> <span class="pre">Potential</span></code> and <code class="docutils literal notranslate"><span class="pre">UQ</span> <span class="pre">XC</span> <span class="pre">Energy</span></code>, whose error models are
+<code class="docutils literal notranslate"><span class="pre">Reference</span> <span class="pre">Grid</span> <span class="pre">XC</span> <span class="pre">Potential</span> <span class="pre">Error</span></code> and <code class="docutils literal notranslate"><span class="pre">Reference</span> <span class="pre">Grid</span> <span class="pre">XC</span> <span class="pre">Energy</span> <span class="pre">Error</span></code>.
+<code class="docutils literal notranslate"><span class="pre">QCUP</span> <span class="pre">SCF</span></code> reaches through <code class="docutils literal notranslate"><span class="pre">SCF</span> <span class="pre">Driver</span></code> to the modules below it to do so,
+as the driver design allows:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">mm</span><span class="o">.</span><span class="n">change_input</span><span class="p">(</span><span class="s2">&quot;QCUP SCF&quot;</span><span class="p">,</span> <span class="s2">&quot;DFT Functional&quot;</span><span class="p">,</span> <span class="s2">&quot;SVWN3&quot;</span><span class="p">)</span>
+<span class="n">mm</span><span class="o">.</span><span class="n">change_submod</span><span class="p">(</span><span class="s2">&quot;Many-Body Driver&quot;</span><span class="p">,</span> <span class="s2">&quot;SCF&quot;</span><span class="p">,</span> <span class="s2">&quot;QCUP SCF&quot;</span><span class="p">)</span>
+<span class="n">e</span> <span class="o">=</span> <span class="n">mm</span><span class="o">.</span><span class="n">run_as</span><span class="p">(</span><span class="n">simde</span><span class="o">.</span><span class="n">AOEnergy</span><span class="p">(),</span> <span class="s2">&quot;Many-Body Driver&quot;</span><span class="p">,</span> <span class="n">aos</span><span class="p">,</span> <span class="n">sys</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>With <code class="docutils literal notranslate"><span class="pre">&quot;None&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">QCUP</span> <span class="pre">SCF</span></code> leaves the wiring of the XC modules as it is.
+Setting <code class="docutils literal notranslate"><span class="pre">&quot;DFT</span> <span class="pre">Functional&quot;</span></code> on <code class="docutils literal notranslate"><span class="pre">SCF</span> <span class="pre">Driver</span></code> alone therefore still runs
+that functional, but the error of the grid is not part of the result.</p>
 <p>The driver lives in SCF, even though most of the modules it configures come
 from Integrals. This follows the rules in the driver design for drivers and
 plugins:</p>
@@ -453,43 +482,48 @@ with <code class="docutils literal notranslate"><span class="pre">&quot;integral
 <td><p><code class="docutils literal notranslate"><span class="pre">&quot;interval&quot;</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">UQ</span> <span class="pre">Initializer</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;UQ</span> <span class="pre">Type&quot;</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ERIs</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DFT</span> <span class="pre">Functional</span></code></p></td>
+<td><p>input</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;None&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SCF</span> <span class="pre">Driver</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;DFT</span> <span class="pre">Functional&quot;</span></code>, unless <code class="docutils literal notranslate"><span class="pre">&quot;None&quot;</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ERIs</span></code></p></td>
 <td><p>submodule</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">UQ</span> <span class="pre">Atom</span> <span class="pre">Symm</span> <span class="pre">Blocked</span> <span class="pre">Driver</span></code> (Integrals)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Four</span> <span class="pre">center</span> <span class="pre">J</span> <span class="pre">builder</span></code> and <code class="docutils literal notranslate"><span class="pre">Four</span> <span class="pre">center</span> <span class="pre">K</span> <span class="pre">builder</span></code>:
 <code class="docutils literal notranslate"><span class="pre">&quot;Four-center</span> <span class="pre">ERI&quot;</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ERI</span> <span class="pre">Error</span> <span class="pre">Model</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ERI</span> <span class="pre">Error</span> <span class="pre">Model</span></code></p></td>
 <td><p>submodule</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Analytic</span> <span class="pre">Error</span></code> (Integrals)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">UQ</span> <span class="pre">Atom</span> <span class="pre">Symm</span> <span class="pre">Blocked</span> <span class="pre">Driver</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;ERI</span> <span class="pre">Error&quot;</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Benchmark</span> <span class="pre">ERIs</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Benchmark</span> <span class="pre">ERIs</span></code></p></td>
 <td><p>submodule</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Analytic</span> <span class="pre">Benchmark</span> <span class="pre">ERI4</span></code> (Integrals)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Analytic</span> <span class="pre">Error</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;ERI4s&quot;</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ERI</span> <span class="pre">Error</span> <span class="pre">Estimate</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ERI</span> <span class="pre">Error</span> <span class="pre">Estimate</span></code></p></td>
 <td><p>input</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">&quot;Fine&quot;</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Primitive</span> <span class="pre">Error</span> <span class="pre">Model</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;Error</span> <span class="pre">estimate&quot;</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Mean</span> <span class="pre">Type</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Mean</span> <span class="pre">Type</span></code></p></td>
 <td><p>input</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">&quot;none&quot;</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">UQ</span> <span class="pre">Atom</span> <span class="pre">Symm</span> <span class="pre">Blocked</span> <span class="pre">Driver</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;Mean</span> <span class="pre">Type&quot;</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ERI</span> <span class="pre">Threshold</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ERI</span> <span class="pre">Threshold</span></code></p></td>
 <td><p>input</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">1.0E-6</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">ERI4</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;Threshold&quot;</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MO</span> <span class="pre">Uncertainty</span> <span class="pre">Model</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">MO</span> <span class="pre">Uncertainty</span> <span class="pre">Model</span></code></p></td>
 <td><p>submodule</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">First-order</span> <span class="pre">MO</span> <span class="pre">uncertainty</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Loop</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;MO</span> <span class="pre">uncertainty&quot;</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Convergence</span> <span class="pre">Uncertainty</span> <span class="pre">Model</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Convergence</span> <span class="pre">Uncertainty</span> <span class="pre">Model</span></code></p></td>
 <td><p>submodule</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Energy</span> <span class="pre">change</span> <span class="pre">uncertainty</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Loop</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;Convergence</span> <span class="pre">uncertainty&quot;</span></code></p></td>
@@ -516,6 +550,11 @@ model is <code class="docutils literal notranslate"><span class="pre">Analytic</
 <ul class="simple">
 <li><p>Memoization is turned off for every module except <code class="docutils literal notranslate"><span class="pre">ERI4</span></code>. This is
 required for now.</p></li>
+<li><p>Unless <code class="docutils literal notranslate"><span class="pre">DFT</span> <span class="pre">Functional</span></code> is <code class="docutils literal notranslate"><span class="pre">&quot;None&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">SCF</span> <span class="pre">integral</span> <span class="pre">driver</span></code>’s
+<code class="docutils literal notranslate"><span class="pre">&quot;XC</span> <span class="pre">Potential&quot;</span></code> is <code class="docutils literal notranslate"><span class="pre">UQ</span> <span class="pre">XC</span> <span class="pre">Potential</span></code> and <code class="docutils literal notranslate"><span class="pre">Electronic</span> <span class="pre">energy</span></code>’s
+<code class="docutils literal notranslate"><span class="pre">&quot;XC</span> <span class="pre">Energy&quot;</span></code> is <code class="docutils literal notranslate"><span class="pre">UQ</span> <span class="pre">XC</span> <span class="pre">Energy</span></code>, with <code class="docutils literal notranslate"><span class="pre">&quot;Incompleteness</span> <span class="pre">Error</span> <span class="pre">Model&quot;</span></code>
+set to <code class="docutils literal notranslate"><span class="pre">Reference</span> <span class="pre">Grid</span> <span class="pre">XC</span> <span class="pre">Potential</span> <span class="pre">Error</span></code> and
+<code class="docutils literal notranslate"><span class="pre">Reference</span> <span class="pre">Grid</span> <span class="pre">XC</span> <span class="pre">Energy</span> <span class="pre">Error</span></code>, respectively.</p></li>
 <li><p>The cross-plugin defaults that SCF’s plugin already sets
 (<code class="docutils literal notranslate"><span class="pre">Born-Oppenheimer</span> <span class="pre">approximation</span></code>, <code class="docutils literal notranslate"><span class="pre">AO</span> <span class="pre">integral</span> <span class="pre">driver</span></code>, <code class="docutils literal notranslate"><span class="pre">Overlap</span></code>,
 <code class="docutils literal notranslate"><span class="pre">sto-3g</span> <span class="pre">SAD</span> <span class="pre">density</span></code>) apply to the copies as well, because the copies are
@@ -531,8 +570,9 @@ density fitting, can be added later with <code class="docutils literal notransla
 
 <span class="n">DRIVER_CTOR</span><span class="p">(</span><span class="n">QCUPSCF</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="n">description</span><span class="p">(</span><span class="s">&quot;Uncertainty-quantified SCF&quot;</span><span class="p">);</span>
-<span class="w">    </span><span class="n">satisfies_property_type</span><span class="o">&lt;</span><span class="n">simde</span><span class="o">::</span><span class="n">AOEnergy</span><span class="o">&gt;</span><span class="p">();</span>
-<span class="w">    </span><span class="n">add_submodule</span><span class="o">&lt;</span><span class="n">simde</span><span class="o">::</span><span class="n">AOEnergy</span><span class="o">&gt;</span><span class="p">(</span><span class="s">&quot;SCF&quot;</span><span class="p">).</span><span class="n">set_default</span><span class="p">(</span><span class="s">&quot;SCF Driver&quot;</span><span class="p">);</span>
+<span class="w">    </span><span class="k">using</span><span class="w"> </span><span class="n">pt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">scf</span><span class="o">::</span><span class="n">property_types</span><span class="o">::</span><span class="n">restricted_scf</span><span class="p">;</span>
+<span class="w">    </span><span class="n">satisfies_property_type</span><span class="o">&lt;</span><span class="n">pt</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">    </span><span class="n">add_submodule</span><span class="o">&lt;</span><span class="n">pt</span><span class="o">&gt;</span><span class="p">(</span><span class="s">&quot;SCF&quot;</span><span class="p">).</span><span class="n">set_default</span><span class="p">(</span><span class="s">&quot;SCF Driver&quot;</span><span class="p">);</span>
 
 <span class="w">    </span><span class="n">add_submodule</span><span class="o">&lt;</span><span class="n">simde</span><span class="o">::</span><span class="n">GeneralizedEigenSolve</span><span class="o">&gt;</span><span class="p">(</span><span class="s">&quot;Diagonalizer&quot;</span><span class="p">)</span>
 <span class="w">      </span><span class="p">.</span><span class="n">set_default</span><span class="p">(</span><span class="s">&quot;Generalized eigensolve&quot;</span><span class="p">)</span>
@@ -569,10 +609,11 @@ density fitting, can be added later with <code class="docutils literal notransla
 <span class="p">}</span>
 
 <span class="n">DRIVER_RUN</span><span class="p">(</span><span class="n">QCUPSCF</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="p">[</span><span class="n">aos</span><span class="p">,</span><span class="w"> </span><span class="n">sys</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">simde</span><span class="o">::</span><span class="n">AOEnergy</span><span class="o">::</span><span class="n">unwrap_inputs</span><span class="p">(</span><span class="n">inputs</span><span class="p">);</span>
-<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">submods</span><span class="p">.</span><span class="n">at</span><span class="p">(</span><span class="s">&quot;SCF&quot;</span><span class="p">).</span><span class="n">run_as</span><span class="o">&lt;</span><span class="n">simde</span><span class="o">::</span><span class="n">AOEnergy</span><span class="o">&gt;</span><span class="p">(</span><span class="n">aos</span><span class="p">,</span><span class="w"> </span><span class="n">sys</span><span class="p">);</span>
-<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">rv</span><span class="w">      </span><span class="o">=</span><span class="w"> </span><span class="n">results</span><span class="p">();</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">simde</span><span class="o">::</span><span class="n">AOEnergy</span><span class="o">::</span><span class="n">wrap_results</span><span class="p">(</span><span class="n">rv</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">);</span>
+<span class="w">    </span><span class="k">using</span><span class="w"> </span><span class="n">pt</span><span class="w">              </span><span class="o">=</span><span class="w"> </span><span class="n">scf</span><span class="o">::</span><span class="n">property_types</span><span class="o">::</span><span class="n">restricted_scf</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="p">[</span><span class="n">H</span><span class="p">,</span><span class="w"> </span><span class="n">aos</span><span class="p">]</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="n">pt</span><span class="o">::</span><span class="n">unwrap_inputs</span><span class="p">(</span><span class="n">inputs</span><span class="p">);</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">[</span><span class="n">e</span><span class="p">,</span><span class="w"> </span><span class="n">Psi</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">submods</span><span class="p">.</span><span class="n">at</span><span class="p">(</span><span class="s">&quot;SCF&quot;</span><span class="p">).</span><span class="n">run_as</span><span class="o">&lt;</span><span class="n">pt</span><span class="o">&gt;</span><span class="p">(</span><span class="n">H</span><span class="p">,</span><span class="w"> </span><span class="n">aos</span><span class="p">);</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">rv</span><span class="w">               </span><span class="o">=</span><span class="w"> </span><span class="n">results</span><span class="p">();</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">pt</span><span class="o">::</span><span class="n">wrap_results</span><span class="p">(</span><span class="n">rv</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">,</span><span class="w"> </span><span class="n">Psi</span><span class="p">);</span>
 <span class="p">}</span>
 </pre></div>
 </div>
@@ -610,8 +651,13 @@ silently ordinary SCF.</p>
 <span class="n">mm</span><span class="o">.</span><span class="n">change_submod</span><span class="p">(</span><span class="s2">&quot;QCUP SCF&quot;</span><span class="p">,</span> <span class="s2">&quot;ERI Error Model&quot;</span><span class="p">,</span> <span class="s2">&quot;Primitive Error Model&quot;</span><span class="p">)</span>
 <span class="n">mm</span><span class="o">.</span><span class="n">change_input</span><span class="p">(</span><span class="s2">&quot;QCUP SCF&quot;</span><span class="p">,</span> <span class="s2">&quot;ERI Error Estimate&quot;</span><span class="p">,</span> <span class="s2">&quot;Fine&quot;</span><span class="p">)</span>
 
-<span class="n">e</span> <span class="o">=</span> <span class="n">mm</span><span class="o">.</span><span class="n">run_as</span><span class="p">(</span><span class="n">simde</span><span class="o">.</span><span class="n">AOEnergy</span><span class="p">(),</span> <span class="s2">&quot;QCUP SCF&quot;</span><span class="p">,</span> <span class="n">aos</span><span class="p">,</span> <span class="n">sys</span><span class="p">)</span>
-<span class="n">e_plain</span> <span class="o">=</span> <span class="n">mm</span><span class="o">.</span><span class="n">run_as</span><span class="p">(</span><span class="n">simde</span><span class="o">.</span><span class="n">AOEnergy</span><span class="p">(),</span> <span class="s2">&quot;SCF Driver&quot;</span><span class="p">,</span> <span class="n">aos</span><span class="p">,</span> <span class="n">sys</span><span class="p">)</span>  <span class="c1"># unaffected</span>
+<span class="c1"># A copy of &quot;Many-Body Driver&quot; whose SCF is QCUP SCF</span>
+<span class="n">mm</span><span class="o">.</span><span class="n">copy_module</span><span class="p">(</span><span class="s2">&quot;Many-Body Driver&quot;</span><span class="p">,</span> <span class="s2">&quot;QCUP Many-Body Driver&quot;</span><span class="p">)</span>
+<span class="n">mm</span><span class="o">.</span><span class="n">change_submod</span><span class="p">(</span><span class="s2">&quot;QCUP Many-Body Driver&quot;</span><span class="p">,</span> <span class="s2">&quot;SCF&quot;</span><span class="p">,</span> <span class="s2">&quot;QCUP SCF&quot;</span><span class="p">)</span>
+<span class="n">e</span> <span class="o">=</span> <span class="n">mm</span><span class="o">.</span><span class="n">run_as</span><span class="p">(</span><span class="n">simde</span><span class="o">.</span><span class="n">AOEnergy</span><span class="p">(),</span> <span class="s2">&quot;QCUP Many-Body Driver&quot;</span><span class="p">,</span> <span class="n">aos</span><span class="p">,</span> <span class="n">sys</span><span class="p">)</span>
+
+<span class="c1"># The ordinary SCF is unaffected</span>
+<span class="n">e_plain</span> <span class="o">=</span> <span class="n">mm</span><span class="o">.</span><span class="n">run_as</span><span class="p">(</span><span class="n">simde</span><span class="o">.</span><span class="n">AOEnergy</span><span class="p">(),</span> <span class="s2">&quot;Many-Body Driver&quot;</span><span class="p">,</span> <span class="n">aos</span><span class="p">,</span> <span class="n">sys</span><span class="p">)</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">nwchemex.load_modules</span></code> loads the same plugins and calls <code class="docutils literal notranslate"><span class="pre">wire_defaults</span></code>,
@@ -620,6 +666,8 @@ so users of NWChemEx get <code class="docutils literal notranslate"><span class=
 any other module that has been run:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">mm</span><span class="o">.</span><span class="n">copy_module</span><span class="p">(</span><span class="s2">&quot;QCUP SCF&quot;</span><span class="p">,</span> <span class="s2">&quot;QCUP SCF affine&quot;</span><span class="p">)</span>
 <span class="n">mm</span><span class="o">.</span><span class="n">change_input</span><span class="p">(</span><span class="s2">&quot;QCUP SCF affine&quot;</span><span class="p">,</span> <span class="s2">&quot;UQ Type&quot;</span><span class="p">,</span> <span class="s2">&quot;affine&quot;</span><span class="p">)</span>
+<span class="n">mm</span><span class="o">.</span><span class="n">copy_module</span><span class="p">(</span><span class="s2">&quot;Many-Body Driver&quot;</span><span class="p">,</span> <span class="s2">&quot;Affine Many-Body Driver&quot;</span><span class="p">)</span>
+<span class="n">mm</span><span class="o">.</span><span class="n">change_submod</span><span class="p">(</span><span class="s2">&quot;Affine Many-Body Driver&quot;</span><span class="p">,</span> <span class="s2">&quot;SCF&quot;</span><span class="p">,</span> <span class="s2">&quot;QCUP SCF affine&quot;</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>After <code class="docutils literal notranslate"><span class="pre">mm.resolve_drivers(&quot;QCUP</span> <span class="pre">SCF&quot;)</span></code>, or a run,
