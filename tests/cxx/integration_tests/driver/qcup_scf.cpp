@@ -263,7 +263,6 @@ TEST_CASE("QCUP SCF") {
 
         // Coarse grids, so that the reference grid, 30 x 110, is cheap
         set_grid(mm, 20, 50);
-        mm.change_input("SCF Driver", "DFT Functional", svwn3);
 
         // QCUP SCF forwards the functional to "SCF Driver" and attaches the
         // error of the grid, so the bound contains the reference grid energy
@@ -278,6 +277,7 @@ TEST_CASE("QCUP SCF") {
 
         // Without its "DFT Functional", QCUP SCF still runs the functional
         // "SCF Driver" was given, but the bound misses the grid error
+        mm.change_input("SCF Driver", "DFT Functional", svwn3);
         const auto e_no         = run_energy("QCUP SCF");
         const auto [c_no, r_no] = center_and_radius<idouble>(e_no);
         REQUIRE(std::fabs(c_no - screened) > 1.0E-3);
