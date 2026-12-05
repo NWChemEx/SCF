@@ -71,9 +71,10 @@ simde::type::molecule make_water() {
     return simde::type::molecule{H0, H1, O0};
 }
 
-/// True if any of the inactive settings of @p mod mentions @p what
-bool reports(const pluginplay::Module& mod, const std::string& what) {
-    const auto inactive = mod.inactive_settings();
+/// True if any inactive setting of the call graph of @p key mentions @p what
+bool reports(const pluginplay::ModuleManager& mm, const std::string& key,
+             const std::string& what) {
+    const auto inactive = mm.resolve(key).inactive_settings();
     return std::any_of(inactive.begin(), inactive.end(), [&](const auto& msg) {
         return msg.find(what) != std::string::npos;
     });
@@ -133,7 +134,7 @@ TEST_CASE("QCUP SCF") {
 
         // The primitive error model is not in the call graph, so its
         // setting has no effect
-        REQUIRE(reports(mm.at("QCUP SCF"), "Primitive Error Model"));
+        REQUIRE(reports(mm, "QCUP SCF", "Primitive Error Model"));
     }
 
     SECTION("As the SCF of Many-Body Driver") {
@@ -178,7 +179,7 @@ TEST_CASE("QCUP SCF") {
         check(c, radius);
 
         // The benchmark ERIs are only used by the analytic error model
-        REQUIRE(reports(mm.at("QCUP SCF"), "Analytic Error"));
+        REQUIRE(reports(mm, "QCUP SCF", "Analytic Error"));
     }
 
     SECTION("A copy with another uncertain type") {
@@ -262,7 +263,6 @@ TEST_CASE("QCUP SCF") {
 
         // Coarse grids, so that the reference grid, 30 x 110, is cheap
         set_grid(mm, 20, 50);
-        mm.change_input("SCF Driver", "DFT Functional", svwn3);
 
         // QCUP SCF forwards the functional to "SCF Driver" and attaches the
         // error of the grid, so the bound contains the reference grid energy
@@ -277,6 +277,7 @@ TEST_CASE("QCUP SCF") {
 
         // Without its "DFT Functional", QCUP SCF still runs the functional
         // "SCF Driver" was given, but the bound misses the grid error
+        mm.change_input("SCF Driver", "DFT Functional", svwn3);
         const auto e_no         = run_energy("QCUP SCF");
         const auto [c_no, r_no] = center_and_radius<idouble>(e_no);
         REQUIRE(std::fabs(c_no - screened) > 1.0E-3);
