@@ -39,7 +39,7 @@ class TestQCUPSCF(unittest.TestCase):
     def test_inactive_settings(self):
         self.mm.change_input("QCUP SCF", "ERI Error Estimate", "Coarse")
         self.run_qcup()
-        inactive = self.mm.at("QCUP SCF").inactive_settings()
+        inactive = self.mm.resolve("QCUP SCF").inactive_settings()
         self.assertTrue(any("Primitive Error Model" in x for x in inactive))
 
     def test_ordinary_scf_is_unaffected(self):
