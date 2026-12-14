@@ -24,7 +24,7 @@
 #ifdef ENABLE_SIGMA
 
 using pt       = simde::AOEnergy;
-using scf_pt   = scf::property_types::restricted_scf;
+using scf_pt   = simde::restricted_scf;
 using tensor_t = simde::type::tensor;
 using Catch::Matchers::WithinAbs;
 

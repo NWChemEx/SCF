@@ -53,7 +53,7 @@ TEMPLATE_LIST_TEST_CASE("SCFDriver", "", types) {
             REQUIRE(approximately_equal(corr, e, 1E-6));
         }
         SECTION("SCF Driver returns the converged wavefunction") {
-            using scf_pt = scf::property_types::restricted_scf;
+            using scf_pt = simde::restricted_scf;
             auto H       = test_scf::h2_hamiltonian();
             auto h2_aos  = test_scf::h2_aos();
             const auto& [e, psi] =

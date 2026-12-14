@@ -25,6 +25,7 @@
 #include <simde/simde.hpp>
 #include <stdexcept>
 #include <string>
+#include <tensorwrapper/utilities/floating_point_conversion.hpp>
 #include <type_traits>
 #include <vector>
 
@@ -108,17 +109,6 @@ Bounds get_bounds(const simde::type::tensor& t) {
             rv.upper.push_back(double(uq_upper(x)));
         }
         return rv;
-    };
-    return visit_contiguous_buffer(visitor, make_contiguous(t.buffer()));
-}
-
-/// Does @p t hold doubles?
-bool holds_doubles(const simde::type::tensor& t) {
-    using tensorwrapper::buffer::make_contiguous;
-    using tensorwrapper::buffer::visit_contiguous_buffer;
-    auto visitor = [](auto span) {
-        using value_type = typename decltype(span)::value_type;
-        return std::is_same_v<std::remove_cv_t<value_type>, double>;
     };
     return visit_contiguous_buffer(visitor, make_contiguous(t.buffer()));
 }
@@ -283,7 +273,7 @@ TEMPLATED_MODULE_RUN(ReferenceGridError, QuadPT) {
           std::max(std::fabs(r.upper[i] - v[i]), std::fabs(r.lower[i] - v[i]));
 
     // An uncertain value keeps its type and gets the error added to it
-    if(!holds_doubles(value)) {
+    if(!tensorwrapper::utilities::holds_doubles(value)) {
         auto rv_t = value;
         add_errors(rv_t, d);
         auto rv = results();

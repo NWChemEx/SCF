@@ -304,13 +304,13 @@ The QCUP SCF Driver
 ===================
 
 ``QCUP SCF`` runs exactly what ``SCF Driver`` runs, and only wires it
-differently. ``SCF Driver`` satisfies ``scf::property_types::restricted_scf``,
+differently. ``SCF Driver`` satisfies ``simde::restricted_scf``,
 *i.e.*, it takes the electronic Hamiltonian and the AOs and returns the
-electronic energy and the converged wavefunction. ``QCUP SCF`` is therefore a driver that satisfies
-``restricted_scf`` too, has a submodule, ``"SCF"``, bound to ``SCF Driver``,
-and whose ``run_`` runs that submodule with its own inputs. The ``"SCF"``
-submodule is also what puts ``SCF Driver``'s call graph in the driver's call
-graph.
+electronic energy and the converged wavefunction. ``QCUP SCF`` is therefore a
+driver that satisfies ``restricted_scf`` too, has a submodule, ``"SCF"``, bound
+to ``SCF Driver``, and whose ``run_`` runs that submodule with its own inputs.
+The ``"SCF"`` submodule is also what puts ``SCF Driver``'s call graph in the
+driver's call graph.
 
 ``Many-Body Driver`` computes the energy of a chemical system
 (``simde::AOEnergy``): it builds the Hamiltonian, runs its ``"SCF"``
@@ -466,7 +466,7 @@ A sketch of the driver:
 
    DRIVER_CTOR(QCUPSCF) {
        description("Uncertainty-quantified SCF");
-       using pt = scf::property_types::restricted_scf;
+       using pt = simde::restricted_scf;
        satisfies_property_type<pt>();
        add_submodule<pt>("SCF").set_default("SCF Driver");
 
@@ -505,7 +505,7 @@ A sketch of the driver:
    }
 
    DRIVER_RUN(QCUPSCF) {
-       using pt              = scf::property_types::restricted_scf;
+       using pt              = simde::restricted_scf;
        const auto& [H, aos]  = pt::unwrap_inputs(inputs);
        const auto&& [e, Psi] = submods.at("SCF").run_as<pt>(H, aos);
        auto rv               = results();

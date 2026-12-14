@@ -60,7 +60,7 @@ effect and are reported when the driver is locked.
 
 } // namespace
 
-using pt           = scf::property_types::restricted_scf;
+using pt           = simde::restricted_scf;
 using eri_pt       = simde::ERI4;
 using eri_error_pt = simde::Uncertainty<eri_pt>;
 using mo_uq_pt     = scf::property_types::MOUncertainty;
