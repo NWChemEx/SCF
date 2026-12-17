@@ -19,6 +19,7 @@
 #include "native.hpp"
 #include <scf/property_types/quadrature.hpp>
 #include <simde/simde.hpp>
+#include <tensorwrapper/utilities/floating_point_conversion.hpp>
 
 namespace scf::xc::native {
 namespace {
@@ -71,9 +72,11 @@ MODULE_RUN(SVWN3PotentialQuadrature) {
     const auto& rho = rho_mod.run_as<rho2grid_pt>(grid, P);
 
     // Get AOs on the grid, as the type of the density, e.g., an uncertain type
-    auto& aos_on_grid_mod  = submods.at("AOs on a grid");
-    const auto aos_on_grid = scf::xc::to_type_of(
-      aos_on_grid_mod.run_as<ao_on_grid_pt>(grid, aos), rho);
+    // N.B. as_type_of holds the converted copy, so it must outlive aos_on_grid
+    auto& aos_on_grid_mod = submods.at("AOs on a grid");
+    const auto ao_values  = aos_on_grid_mod.run_as<ao_on_grid_pt>(grid, aos);
+    const tensorwrapper::utilities::AsTypeOf as_type_of(ao_values, rho);
+    const auto& aos_on_grid = as_type_of.get();
 
     auto v_xc    = svwn3_potential(rho);
     auto weights = tensorify_weights(grid, rho);

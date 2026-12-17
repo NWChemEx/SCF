@@ -61,7 +61,7 @@ bool is_dft_functional(const std::string& name) {
 
 using simde::type::electronic_hamiltonian;
 
-using pt = scf::property_types::restricted_scf;
+using pt = simde::restricted_scf;
 
 template<typename WfType>
 using guess_pt = simde::InitialGuess<WfType>;

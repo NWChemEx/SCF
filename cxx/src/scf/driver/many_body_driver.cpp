@@ -86,7 +86,7 @@ using simde::type::tensor;
 
 using pt      = simde::AOEnergy;
 using ham_pt  = simde::Convert<hamiltonian, simde::type::chemical_system>;
-using scf_pt  = scf::property_types::restricted_scf;
+using scf_pt  = simde::restricted_scf;
 using v_nn_pt = simde::charge_charge_interaction;
 
 MODULE_CTOR(ManyBodyDriver) {

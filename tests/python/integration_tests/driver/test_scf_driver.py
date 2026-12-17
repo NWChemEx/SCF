@@ -47,7 +47,9 @@ class TestSCFDriver(unittest.TestCase):
         )
         H_e = H.electronic_hamiltonian()
         aos = chemist.wavefunction.AOs(self.aos)
-        egy, psi = self.mm.run_as(scf.restricted_scf(), "SCF Driver", H_e, aos)
+        egy, psi = self.mm.run_as(
+            simde.restricted_scf(), "SCF Driver", H_e, aos
+        )
         # The electronic energy, i.e., the SCF energy, -74.94208027122616,
         # minus the nuclear repulsion, 8.002366974166195
         self.assertAlmostEqual(np.array(egy), -82.94444724539235, places=6)
