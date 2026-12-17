@@ -6,7 +6,7 @@ var indexSectionsWithContent =
   3: "nps",
   4: "acdefipqsvx",
   5: "aefkp",
-  6: "rx"
+  6: "x"
 };
 
 var indexSectionNames =

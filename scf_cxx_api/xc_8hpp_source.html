@@ -148,13 +148,10 @@ $(document).ready(function() { init_codefold(0); });
 <div class="line"><a id="l00083" name="l00083"></a><span class="lineno">   83</span> </div>
 <div class="line"><a id="l00095" name="l00095"></a><span class="lineno">   95</span>std::vector&lt;XCDispatchEntry&gt; xc_dispatch_table();</div>
 <div class="line"><a id="l00096" name="l00096"></a><span class="lineno">   96</span> </div>
-<div class="line"><a id="l00108" name="l00108"></a><span class="lineno">  108</span>simde::type::tensor to_type_of(<span class="keyword">const</span> simde::type::tensor&amp; t,</div>
-<div class="line"><a id="l00109" name="l00109"></a><span class="lineno">  109</span>                               <span class="keyword">const</span> simde::type::tensor&amp; like);</div>
-<div class="line"><a id="l00110" name="l00110"></a><span class="lineno">  110</span> </div>
-<div class="line"><a id="l00111" name="l00111"></a><span class="lineno">  111</span><span class="keywordtype">void</span> set_defaults(pluginplay::ModuleMap&amp; modules);</div>
-<div class="line"><a id="l00112" name="l00112"></a><span class="lineno">  112</span><span class="keywordtype">void</span> load_modules(pluginplay::ModuleMap&amp; modules);</div>
-<div class="line"><a id="l00113" name="l00113"></a><span class="lineno">  113</span> </div>
-<div class="line"><a id="l00114" name="l00114"></a><span class="lineno">  114</span>} <span class="comment">// namespace scf::xc</span></div>
+<div class="line"><a id="l00097" name="l00097"></a><span class="lineno">   97</span><span class="keywordtype">void</span> set_defaults(pluginplay::ModuleMap&amp; modules);</div>
+<div class="line"><a id="l00098" name="l00098"></a><span class="lineno">   98</span><span class="keywordtype">void</span> load_modules(pluginplay::ModuleMap&amp; modules);</div>
+<div class="line"><a id="l00099" name="l00099"></a><span class="lineno">   99</span> </div>
+<div class="line"><a id="l00100" name="l00100"></a><span class="lineno">  100</span>} <span class="comment">// namespace scf::xc</span></div>
 <div class="ttc" id="anamespacescf_1_1property__types_html_a341502a3330e446ec9210b15f5d005a3"><div class="ttname"><a href="namespacescf_1_1property__types.html#a341502a3330e446ec9210b15f5d005a3">scf::property_types::xc_energy_quadrature</a></div><div class="ttdeci">Quadrature&lt; simde::eval_braket&lt; simde::type::rscf_wf, simde::type::XC_e_type, simde::type::rscf_wf &gt; &gt; xc_energy_quadrature</div><div class="ttdoc">Property type for evaluating the XC energy by quadrature.</div><div class="ttdef"><b>Definition</b> quadrature.hpp:58</div></div>
 <div class="ttc" id="anamespacescf_1_1property__types_html_a472166f8d4f2cf5861139d63fa6eaa45"><div class="ttname"><a href="namespacescf_1_1property__types.html#a472166f8d4f2cf5861139d63fa6eaa45">scf::property_types::xc_potential_quadrature</a></div><div class="ttdeci">Quadrature&lt; simde::aos_xc_e_aos &gt; xc_potential_quadrature</div><div class="ttdoc">Property type for evaluating the AO matrix of the XC potential by quadrature.</div><div class="ttdef"><b>Definition</b> quadrature.hpp:61</div></div>
 <div class="ttc" id="astructscf_1_1xc_1_1XCDispatchEntry_html"><div class="ttname"><a href="structscf_1_1xc_1_1XCDispatchEntry.html">scf::xc::XCDispatchEntry</a></div><div class="ttdoc">An XC functional and the modules which, by default, evaluate it.</div><div class="ttdef"><b>Definition</b> xc.hpp:70</div></div>
